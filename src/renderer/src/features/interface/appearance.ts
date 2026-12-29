@@ -6,7 +6,7 @@ import { prefs } from '../../input/prefs'
 import { h } from '../../ui/dom'
 
 const THEME_COLORS = {
-  dark: { color: '#1c1c1e', symbolColor: '#e8e8ea' },
+  dark: { color: '#101010', symbolColor: '#e8e8ea' },
   light: { color: '#e7e7ec', symbolColor: '#1d1d20' }
 }
 

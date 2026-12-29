@@ -13,7 +13,7 @@ import { renderLayerPanel } from './layerPanel'
 import { PopoverHost } from './popover'
 import { MenuId, MenuItem, UIContext, isTopTabActive, menuEvents, menuItemParts, menus, panels, registerMenuItem, registerPanel, topTabEvents, topTabs } from './registry'
 import { buildSidebar } from './sidebar'
-import { onLangChange, t, tk } from '../i18n'
+import { getLang, onLangChange, t, tk } from '../i18n'
 
 const MENU_IDS: MenuId[] = ['gallery', 'actions', 'adjustments', 'selection', 'transform']
 
@@ -117,9 +117,19 @@ export function buildUI(app: App, root: HTMLElement): UIContext {
               )
             )
           }
+          if(items.length > 14){
+            const search=h('input',{type:'search',class:'layn-search',placeholder:getLang()==='ru'?'Найти команду':'Find a command'})
+            const rows=Array.from(body.children) as HTMLElement[]
+            search.oninput=()=>{
+              const text=search.value.trim().toLowerCase()
+              for(const row of rows)row.style.display=!text || (row.matches('.menu-item') && row.textContent?.toLowerCase().includes(text))?'':'none'
+              body.parentElement!.scrollTop=0
+            }
+            body.prepend(search)
+          }
           if (!items.length) body.append(h('div', { class: 'empty', text: tk('ui.menu.empty') }))
         },
-        { align: 'left', width: 230 }
+        { align: 'left', width: id==='actions'?320:268 }
       )
     )
     left.append(b)

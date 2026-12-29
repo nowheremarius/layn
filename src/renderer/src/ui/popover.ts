@@ -39,6 +39,7 @@ export class PopoverHost {
       },
       true
     )
+    window.addEventListener('resize', () => this.close())
     window.addEventListener('keydown', (e) => e.key === 'Escape' && this.close())
     // language switched while open: rebuild so the content is rendered in the new language
     onLangChange(() => {
@@ -70,10 +71,16 @@ export class PopoverHost {
     this.dispose = build(this.bodyEl, () => this.close())
     const r = anchor.getBoundingClientRect()
     const w = this.el.offsetWidth
-    const left = opts.align === 'right' ? Math.max(8, r.right - w) : Math.min(window.innerWidth - w - 8, r.left)
-    this.el.style.left = Math.max(8, left) + 'px'
-    this.el.style.top = r.bottom + 8 + 'px'
-    this.el.style.maxHeight = window.innerHeight - r.bottom - 24 + 'px'
+    const rail = anchor.closest('.layn-rail,.layn-dock')
+    const bounds = rail?.getBoundingClientRect()
+    const left = bounds
+      ? (bounds.left < innerWidth/2 ? bounds.right + 8 : bounds.left - w - 8)
+      : (opts.align === 'right' ? r.right - w : r.left)
+    const top = bounds ? Math.min(118, innerHeight * 0.16) : Math.min(r.bottom + 8, innerHeight * 0.58)
+    this.el.style.left = Math.max(8, Math.min(innerWidth - w - 8, left)) + 'px'
+    this.el.style.top = top + 'px'
+    this.el.style.maxHeight = Math.max(90, innerHeight - top - 12) + 'px'
+    this.el.scrollTop = 0
     anchor.classList.add('active')
   }
 

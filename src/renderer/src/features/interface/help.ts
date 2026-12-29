@@ -56,6 +56,7 @@ export function openAbout(): void {
     h(
       'div',
       { class: 'help' },
+      h('div',{class:'layn-about'}),
       h('p', { text: tk('interface.help.aboutText', { version }) }),
       h('p', { text: tk('interface.help.aboutLicense', { license }) }),
       h('p', null, h('span', { text: tk('interface.help.aboutSource') }), h('span', { text: `: ${homepage}`, style: 'user-select:text' })), // i18n-ignore

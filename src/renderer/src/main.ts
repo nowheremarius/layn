@@ -1,4 +1,5 @@
 import './styles.css'
+import { installWorkspace } from './ui/workspace'
 import { App } from './app/app'
 import { buildUI } from './ui'
 import { installFeatures } from './features'
@@ -15,6 +16,7 @@ try {
   const app = new App(canvas, cursor)
   const ui = buildUI(app, root)
   installFeatures(app, ui)
+  installWorkspace(ui)
   ;(window as any).brushwork_app = app // debugging / extension hook
   ;(window as any).brushwork_ui = ui
 } catch (e) {

@@ -46,7 +46,7 @@ const basics: LessonDef = {
     { id: 'draw', anim: 'penDraw', watch: strokes(3) },
     {
       id: 'size',
-      target: () => qa('.sidebar .vslider')[0] ?? null,
+      target: () => qa('.layn-bar .layn-setting')[0] ?? null,
       anim: 'slider:size',
       watch: (c) => {
         const s0 = c.app.state.settings.size
@@ -55,7 +55,7 @@ const basics: LessonDef = {
     },
     {
       id: 'opacity',
-      target: () => qa('.sidebar .vslider')[1] ?? null,
+      target: () => qa('.layn-bar .layn-setting')[1] ?? null,
       anim: 'slider:opacity',
       watch: (c) => {
         const o0 = c.app.state.settings.opacity
@@ -64,13 +64,13 @@ const basics: LessonDef = {
     },
     {
       id: 'undo',
-      target: () => qa('.sidebar .round-btn')[0] ?? null,
+      target: () => qa('.layn-bar .round-btn')[0] ?? null,
       anim: 'keys:Ctrl+Z',
       watch: (c) => c.on('commit', (e) => e.type === 'undo' && c.pass())
     },
     {
       id: 'redo',
-      target: () => qa('.sidebar .round-btn')[1] ?? null,
+      target: () => qa('.layn-bar .round-btn')[1] ?? null,
       anim: 'keys:Ctrl+Shift+Z',
       prepare: (c) => {
         if (!c.app.doc.history.canRedo && c.app.doc.history.canUndo) c.app.undo()
@@ -139,7 +139,7 @@ const pen: LessonDef = {
       id: 'hoverAdjust',
       anim: 'penHoverAdjust',
       needsPen: true,
-      target: () => qa('.sidebar .vslider')[0] ?? null,
+      target: () => qa('.layn-bar .layn-setting')[0] ?? null,
       watch: (c) => {
         const s0 = c.app.state.settings.size
         c.poll(() => Math.abs(c.app.state.settings.size - s0) / s0 > 0.15 && c.hub.pen.hovering)
@@ -659,7 +659,7 @@ const langsLesson: LessonDef = {
   icon: 'layers',
   steps: [
     { id: 'intro', anim: 'ring' },
-    { id: 'layer', anim: 'ring', target: '.topbar .tb-layers', watch: (c) => c.poll(() => c.app.doc.hasLangLayers) },
+    { id: 'layer', anim: 'ring', target: '.tb-layers', watch: (c) => c.poll(() => c.app.doc.hasLangLayers) },
     {
       id: 'write1',
       anim: 'penDraw',

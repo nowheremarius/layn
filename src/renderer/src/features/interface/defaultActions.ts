@@ -135,14 +135,14 @@ export function registerDefaultActions(app: App, getUI: () => UIContext | null):
     if (!ui || !p || !anchor) return
     ui.popovers.toggle(id, anchor, (body) => p.render(body, ui), { align: 'right', width: p.width, title: p.title })
   }
-  reg({ id: 'ui.layers', label: tk('core.action.ui.layers'), category: 'Interface', defaultKeys: ['L'], run: () => openPanel('layers', '.topbar .tb-layers') })
-  reg({ id: 'ui.color', label: tk('core.action.ui.color'), category: 'Interface', defaultKeys: ['C'], run: () => openPanel('color', '.topbar .tb-color') })
+  reg({ id: 'ui.layers', label: tk('core.action.ui.layers'), category: 'Interface', defaultKeys: ['L'], run: () => openPanel('layers', '.tb-layers') })
+  reg({ id: 'ui.color', label: tk('core.action.ui.color'), category: 'Interface', defaultKeys: ['C'], run: () => openPanel('color', '.tb-color') })
   reg({
     id: 'ui.brushLibrary',
     label: tk('core.action.ui.brushLibrary'),
     category: 'Interface',
     defaultKeys: ['Shift+B'],
-    run: () => openPanel('lib-' + app.state.tool, '.topbar .tb-icon.sel')
+    run: () => openPanel('lib-' + app.state.tool, '.tb-icon.sel')
   })
   reg({ id: 'ui.hideUI', label: tk('core.action.ui.hideUI'), category: 'Interface', defaultKeys: ['Tab'], run: () => setUIHidden(!isUIHidden(), app) })
   reg({ id: 'ui.fullscreen', label: tk('core.action.ui.fullscreen'), category: 'Interface', defaultKeys: ['F11', 'Ctrl+F'], run: () => toggleFullscreen(app) })

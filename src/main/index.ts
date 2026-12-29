@@ -151,11 +151,11 @@ function createWindow(): void {
     ...(saved ? { x: saved.x, y: saved.y } : {}),
     minWidth: 800,
     minHeight: 500,
-    backgroundColor: '#1c1c1e',
+    backgroundColor: '#101010',
     title: 'Layn',
     show: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#1c1c1e', symbolColor: '#e8e8ea', height: 44 },
+    titleBarOverlay: { color: '#101010', symbolColor: '#e8e8ea', height: 44 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       additionalArguments: forcedLang() ? [`--bw-lang=${forcedLang()}`] : [], // BW_LANG: language override (read by preload)
