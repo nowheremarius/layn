@@ -145,7 +145,7 @@ export function showWelcome(): void {
     if (e.key === 'Escape') done()
   }
   const art = h('div', { class: 'tt-wart' })
-  mountIllustration(art, 'penDraw')
+  art.append(h('div',{class:'layn-about'}))
   const card = h(
     'div',
     { class: 'tt-dialog small tt-welcome', role: 'dialog' },

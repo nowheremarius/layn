@@ -91,6 +91,7 @@ export function install(app: App, ui: unknown): void {
 
   function setActive(t: Tool | null, m: typeof mode): void {
     mode = m
+    document.documentElement.dataset.laynTool = m === 'selection' ? selSettings.shape : (m ?? '')
     app.setToolOverride(t, { hideBrushCursor: true })
     app.canvas.style.cursor = t ? (m === 'transform' ? 'default' : 'crosshair') : ''
     bar.show(m)

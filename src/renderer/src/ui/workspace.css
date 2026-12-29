@@ -805,3 +805,123 @@ body .popover .menu-item {
 :root[data-theme='light'] .layn-grid button {
   background: #fff !important;
 }
+.tt-dialog.tt-welcome .tt-wart {
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  height: 132px;
+  border-bottom: 1px solid var(--line);
+}
+.tt-dialog.tt-welcome .tt-wart .layn-about {
+  margin: 0;
+}
+body .tt-btn.primary,
+body .bs-btn.primary,
+body .sx-bar button.on,
+body .sx-bar button.primary {
+  background: var(--highlight);
+  color: var(--inverse);
+  border-color: transparent;
+}
+body .bl-set.sel,
+body .bl-row.sel,
+body .bs-nav button.sel,
+body .bl-ghost {
+  background: var(--row);
+  color: var(--text);
+}
+#app .sx-bar {
+  bottom: calc(var(--footer) + 10px);
+  left: calc((100vw + var(--rail) - var(--offset)) / 2);
+  max-width: calc(100vw - var(--rail) - var(--offset) - 18px);
+  max-height: 42vh;
+  overflow: auto;
+  gap: 5px;
+  border-radius: 10px;
+  padding: 7px;
+}
+body.rh #app .sx-bar {
+  left: calc((100vw - var(--rail) + var(--offset)) / 2);
+}
+#app .sx-row {
+  gap: 4px;
+}
+#app .sx-bar button {
+  padding: 5px 8px;
+  min-height: 29px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+#app .sx-bar button:hover:not(.on) {
+  color: var(--text);
+  background: var(--row);
+}
+html[data-layn-tool]:not([data-layn-tool='']) .layn-rail .tb-icon.sel {
+  background: transparent !important;
+  color: var(--text) !important;
+}
+html[data-layn-tool='transform'] .layn-rail > button:nth-child(1),
+html[data-layn-tool='rect'] .layn-rail > button:nth-child(2),
+html[data-layn-tool='free'] .layn-rail > button:nth-child(3) {
+  background: var(--highlight);
+  color: var(--inverse);
+}
+body:has(.bw-gallery.open) #app .sx-bar {
+  visibility: hidden;
+}
+body .bs-pad {
+  width: clamp(245px, 33vw, 420px);
+}
+body .bs-nav {
+  width: clamp(142px, 18vw, 200px);
+}
+body .bs-detail {
+  padding-inline: clamp(10px, 1.3vw, 16px);
+}
+body .bs-ctl {
+  gap: 7px;
+}
+body .bs-ctl > .lbl {
+  width: min(42%, 150px);
+  overflow-wrap: anywhere;
+}
+body .bs-ctl select,
+.bs-padbar select,
+.bs-padbar input {
+  min-width: 0;
+  max-width: 100%;
+}
+body .bs-detail canvas {
+  max-width: 100%;
+  height: auto;
+}
+body .bs-tabs {
+  flex-wrap: wrap;
+}
+body .bs-tabs button {
+  min-width: 70px;
+  overflow-wrap: anywhere;
+}
+body .bs-pad > canvas {
+  height: auto;
+  flex: none;
+}
+body .bs-padbar input[type='range'] {
+  flex: 1;
+}
+body .bs-detail input[type='range'] {
+  min-width: 54px;
+}
+body .bs-detail textarea {
+  max-width: 100%;
+}
+@media (max-width: 920px) {
+  body .bs-detail,
+  body .bs-nav,
+  body .bs-pad {
+    font-size: 12px;
+  }
+  body .bs-nav button {
+    padding: 7px;
+  }
+}

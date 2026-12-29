@@ -309,11 +309,17 @@ export class App implements ToolHost {
     const pw = Math.max(1, dpBox ? dpBox.w : Math.round(w * dpr))
     const ph = Math.max(1, dpBox ? dpBox.h : Math.round(h * dpr))
     if (w === this.cssW && h === this.cssH && dpr === this.dpr && (!dpBox || (pw === this.canvas.width && ph === this.canvas.height))) return
+    // Retain fit-to-window on layout changes without disturbing a zoomed or panned view.
+    const d = this.doc
+    const fit = d && !d.isInfinite && this.view && this.cssW && this.cssH
+      ? fitView(d.width, d.height, this.cssW, this.cssH, 48, this.view.mirror) : null
+    const refit = fit && this.view.cx === fit.cx && this.view.cy === fit.cy && this.view.rot === 0 && this.view.zoom === fit.zoom
     this.cssW = w
     this.cssH = h
     this.dpr = dpr
     this.canvas.width = pw
     this.canvas.height = ph
+    if (refit) this.fit()
     this.events.emit('resize', { w, h, dpr, pw, ph })
     this.requestRender()
   }

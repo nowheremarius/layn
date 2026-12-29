@@ -186,7 +186,10 @@ export function buildUI(app: App, root: HTMLElement): UIContext {
     }
     b.addEventListener('click', () => {
       if (swallowClick) return void (swallowClick = false)
-      if (app.state.tool === t) openPanel('lib-' + t, b)
+      if (document.documentElement.dataset.laynTool) {
+        popovers.close()
+        app.state.setTool(t)
+      } else if (app.state.tool === t) openPanel('lib-' + t, b)
       else {
         popovers.close()
         app.state.setTool(t)
