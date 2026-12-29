@@ -4,7 +4,9 @@
 
 Layn - бесплатное приложение для рисования на Windows 10 и 11 (x64). В нём можно рисовать пером или мышью, делать покадровую анимацию и записывать процесс работы. Интерфейс переключается между русским и английским в настройках.
 
-[Скачать установщик](https://github.com/nowheremarius/layn/releases/download/v0.7.0-beta/Layn-Setup-0.7.0-beta.exe) · [Скачать Portable](https://github.com/nowheremarius/layn/releases/download/v0.7.0-beta/Layn-Portable-0.7.0-beta.exe) · [Layn 0.7.0 Beta](https://github.com/nowheremarius/layn/releases/tag/v0.7.0-beta)
+[Скачать установщик](https://github.com/nowheremarius/layn/releases/download/v0.9.0-beta/Layn-Setup-0.9.0-beta.exe) · [Скачать Portable](https://github.com/nowheremarius/layn/releases/download/v0.9.0-beta/Layn-Portable-0.9.0-beta.exe) · [Layn 0.9.0 Beta](https://github.com/nowheremarius/layn/releases/tag/v0.9.0-beta)
+
+При запуске Layn проверяет, доступна ли новая версия. Нажмите **Обновить**, чтобы сохранить работу и перезапустить приложение, или **Отмена**, чтобы продолжить рисовать.
 
 Portable запускается без установки. У обеих сборок пока нет цифровой подписи, поэтому Windows может показать предупреждение. Layn хранит галерею в отдельном профиле. Если у вас уже есть рисунки в формате BWK, откройте их через меню импорта.
 
