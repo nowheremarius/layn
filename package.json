@@ -1,6 +1,6 @@
 {
   "name": "layn",
-  "version": "0.7.1-beta",
+  "version": "0.7.2-beta",
   "description": "Digital painting for Windows. Every line matters.",
   "license": "AGPL-3.0-or-later",
   "homepage": "https://github.com/nowheremarius/layn",
@@ -20,8 +20,9 @@
     "build": "npm run typecheck && electron-vite build",
     "start": "electron-vite preview",
     "models": "node scripts/models/fetch-bundled.mjs",
-    "predist": "npm run models",
-    "dist": "npm run build && electron-builder --win"
+    "predist": "npm run models && node scripts/updates/build-helper.mjs",
+    "dist": "npm run build && electron-builder --win",
+    "prepare:update": "node scripts/updates/package.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.3",
@@ -103,6 +104,10 @@
       {
         "from": "resources/licenses/SAM2-Apache-2.0.txt",
         "to": "licenses/SAM2-Apache-2.0.txt"
+      },
+      {
+        "from": "out-helper/LaynUpdate.exe",
+        "to": "LaynUpdate.exe"
       }
     ]
   }

@@ -1,3 +1,4 @@
+import { updater } from './updates'
 import { atomicWrite } from './atomic'
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen } from 'electron'
 import { join } from 'path'
@@ -166,10 +167,14 @@ function createWindow(): void {
   })
   Menu.setApplicationMenu(null)
   if (saved?.maximized) win.maximize()
+  const updates = updater(win)
   let closing = false
   let readyToSave = false
   const ready = (event: Electron.IpcMainEvent): void => {
-    if (event.sender === main.webContents) readyToSave = true
+    if (event.sender === main.webContents) {
+      readyToSave = true
+      updates.ready()
+    }
   }
   ipcMain.on('gallery:ready', ready)
   let approved = false
@@ -177,6 +182,7 @@ function createWindow(): void {
   const answer = (event: Electron.IpcMainEvent, ok: boolean): void => {
     if (!closing || event.sender !== main.webContents) return
     closing = false
+    updates.approve(ok)
     if (ok) {
       approved = true
       main.close()
@@ -184,6 +190,7 @@ function createWindow(): void {
   }
   ipcMain.on('gallery:closed', answer)
   main.once('closed', () => {
+    updates.closed()
     ipcMain.off('gallery:closed', answer)
     ipcMain.off('gallery:ready', ready)
   })
