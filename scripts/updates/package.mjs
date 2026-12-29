@@ -1,6 +1,7 @@
 // Local release preparation. The signing key is protected by Windows DPAPI for
 // the publisher account only. The generated marker belongs at the end of the release notes.
 import { readFileSync, createReadStream, writeFileSync, existsSync } from 'node:fs'
+import { renameSync } from 'node:fs'
 import { createHash, createPrivateKey, sign, verify } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { resolve, join } from 'node:path'
@@ -14,7 +15,7 @@ const powershell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell',
 const ps = (command) =>
   execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', "$ErrorActionPreference='Stop';" + command], {
     windowsHide: true,
-    env: { ...process.env, LAYN_OUT: zip, LAYN_IN: build },
+    env: { ...process.env, LAYN_OUT: zip + '.building', LAYN_IN: build },
   })
 if (!existsSync(exe) || !existsSync(join(build, 'resources', 'LaynUpdate.exe')))
   throw Error('Build both Windows packages first')
@@ -26,6 +27,7 @@ secret.fill(0)
 ps(
   'Add-Type -AssemblyName System.IO.Compression.FileSystem;[IO.Compression.ZipFile]::CreateFromDirectory($env:LAYN_IN,$env:LAYN_OUT,[IO.Compression.CompressionLevel]::Fastest,$false)',
 )
+renameSync(zip + '.building', zip)
 async function hash(path) {
   const h = createHash('sha256')
   for await (const part of createReadStream(path)) h.update(part)

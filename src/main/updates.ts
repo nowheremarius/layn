@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, net } from 'electron'
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID, verify } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { copyFile, mkdir, rm, writeFile, access } from 'node:fs/promises'
+import { copyFile, mkdir, rm, writeFile, unlink } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { tmpdir } from 'node:os'
@@ -109,6 +109,7 @@ export function updater(win: BrowserWindow) {
   const portable = process.env.PORTABLE_EXECUTABLE_FILE
   const target = portable || process.execPath
   const discard = async (folder: string) => {
+    if (dirname(folder) !== tmpdir() || !folder.startsWith(join(tmpdir(), 'layn-update-'))) return
     await rm(folder, { recursive: true, force: true }).catch(() => {})
   }
   const failure = (e: unknown) => {
@@ -150,7 +151,10 @@ export function updater(win: BrowserWindow) {
     if (result.response !== 1 || win.isDestroyed()) return
     const folder = join(tmpdir(), 'layn-update-' + randomUUID())
     try {
-      await access(dirname(target), 2)
+      // Test actual write permission before downloading or closing the editor.
+      const probe = join(dirname(target), '.layn-check-' + randomUUID())
+      await writeFile(probe, '', { flag: 'wx' })
+      await unlink(probe)
       await mkdir(folder)
       await download(win, found, folder)
       if (win.isDestroyed()) {
