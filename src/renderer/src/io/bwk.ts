@@ -178,6 +178,17 @@ export async function encodeJpeg(rgba: Uint8ClampedArray, w: number, h: number, 
   return new Uint8Array(await blob.arrayBuffer())
 }
 
+// Keep straight-alpha PNGs out of the premultiplied 2D canvas on project reopen.
+async function uploadPng(gpu: GPU, target: Surface, bytes: Uint8Array): Promise<void> {
+  const bmp = await createImageBitmap(new Blob([bytes as unknown as BlobPart], { type: 'image/png' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+  try {
+    if (bmp.width !== target.w || bmp.height !== target.h) throw new Error('Invalid image dimensions')
+    gpu.uploadRGBA8(target, 0, 0, target.w, target.h, bmp)
+  } finally {
+    bmp.close()
+  }
+}
+
 export async function decodeImage(bytes: Uint8Array, mime = 'image/png'): Promise<ImageData> {
   const bmp = await createImageBitmap(new Blob([bytes as unknown as BlobPart], { type: mime }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
   const c = new OffscreenCanvas(bmp.width, bmp.height)
@@ -444,11 +455,7 @@ async function saveAttempt(doc: Document, compositor: Compositor, extraFiles: Re
       thumb = await encodeThumbnail(gpu, cl ? comp.renderLang(cl) : comp.composite, doc.background.visible ? doc.background.color : null, check)
     }
   } finally {
-    if (temp) {
-      temp.renderer.dispose()
-      temp.inf.dispose()
-      temp.composite.dispose()
-    }
+    temp?.dispose()
   }
   files['thumbnail.png'] = thumb
   for (const [k, v] of Object.entries(extraFiles)) files[k] = v
@@ -499,18 +506,14 @@ export async function loadBwk(bytes: Uint8Array, gpu: GPU): Promise<Document> {
       const png = e.isGroup ? undefined : entries[e.file]
       if (!e.isGroup && !png) throw new Error('Missing layer ' + e.file)
       if (png) {
-        const img = await decodeImage(png)
-        if (img.width !== m.width || img.height !== m.height) throw new Error('Invalid image dimensions')
-        gpu.uploadRGBA8(layer.pixels, 0, 0, m.width, m.height, img.data)
+        await uploadPng(gpu, layer.pixels, png)
         rememberPng(layer.pixels, png)
       }
       const mpng = e.maskFile && !e.isGroup ? entries[e.maskFile] : undefined
       if (e.maskFile && !mpng) throw new Error('Missing mask ' + e.maskFile)
       if (mpng) {
-        const img = await decodeImage(mpng)
         layer.mask = doc.createMaskSurface(true)
-        if (img.width !== m.width || img.height !== m.height) throw new Error('Invalid image dimensions')
-        gpu.uploadRGBA8(layer.mask, 0, 0, m.width, m.height, img.data)
+        await uploadPng(gpu, layer.mask, mpng)
         rememberPng(layer.mask, mpng)
       }
     }

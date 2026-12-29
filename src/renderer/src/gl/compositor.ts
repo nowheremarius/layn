@@ -320,11 +320,15 @@ export class Compositor {
     this.alloc()
   }
 
-  private alloc(): void {
+  dispose(): void {
     this.composite?.dispose()
     this.renderer.dispose()
     this.inf.dispose()
     this.disposeVariants()
+  }
+
+  private alloc(): void {
+    this.dispose()
     const { width: w, height: h, format } = this.doc
     // infinite documents have no full-canvas composite: a 1x1 placeholder keeps legacy readers from crashing
     this.composite = this.doc.isInfinite ? this.gpu.surface(1, 1, format) : this.gpu.surface(w, h, format)

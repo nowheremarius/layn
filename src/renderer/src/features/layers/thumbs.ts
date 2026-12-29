@@ -39,6 +39,8 @@ export class Thumbs {
   private entries = new Map<string, Entry>()
   private out: Surface | null = null
   private raf = 0
+  private timer = 0
+  private nextRefresh = 0
   onUpdate: (() => void) | null = null
 
   constructor(private app: App) {}
@@ -78,7 +80,14 @@ export class Thumbs {
   }
 
   private schedule(): void {
-    if (!this.raf) this.raf = requestAnimationFrame(() => this.tick())
+    if (this.raf || this.timer) return
+    const delay = this.nextRefresh - performance.now()
+    if (delay > 0) {
+      this.timer = window.setTimeout(() => {
+        this.timer = 0
+        this.schedule()
+      }, delay)
+    } else this.raf = requestAnimationFrame(() => this.tick())
   }
 
   private tick(): void {
@@ -109,7 +118,9 @@ export class Thumbs {
       const e = this.entries.get(l.id)
       return !!e && !l.isGroup && (e.dirtyP || (e.dirtyM && !!l.mask))
     })
+    // Drain new documents immediately, but merge commits during rapid drawing.
     if (pending) this.schedule()
+    else if (budget < 6) this.nextRefresh = performance.now() + 100
     this.onUpdate?.()
   }
 
@@ -202,6 +213,7 @@ export class Thumbs {
   }
 
   dispose(): void {
+    clearTimeout(this.timer)
     cancelAnimationFrame(this.raf)
     this.out?.dispose()
     this.out = null

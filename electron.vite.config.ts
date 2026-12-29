@@ -23,7 +23,7 @@ export default defineConfig({
   main: {},
   preload: {},
   renderer: {
-    build: { target: 'chrome130' },
+    build: { target: 'chrome130', minify: 'esbuild' },
     // onnxruntime-web: the build that loads its wasm glue from a URL (our CSP only allows 'self' scripts, no blob: workers)
     resolve: { conditions: ['onnxruntime-web-use-extern-wasm'] },
     worker: { format: 'es' },

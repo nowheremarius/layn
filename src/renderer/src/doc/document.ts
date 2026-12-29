@@ -287,6 +287,7 @@ export class Document {
     const gl = this.gpu.gl
     this.gpu.bindTarget(s, null)
     const v = white ? 1 : 0
+    s.fill = { rev: s.rev, color: white ? 0xffffffff : 0x000000ff }
     gl.clearColor(v, v, v, 1)
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.clearColor(0, 0, 0, 0)

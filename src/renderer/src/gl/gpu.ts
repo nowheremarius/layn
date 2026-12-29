@@ -11,6 +11,8 @@ export class Surface {
   readonly uid = ++surfaceUid
   /** bumped whenever the surface is bound as a render target / blit destination = "pixels may have changed" (save cache) */
   rev = 0
+  /** Exact initial fill, valid only until the next render or copy. */
+  fill: { rev: number; color: number } = { rev: 0, color: 0 }
   /** infinite canvas: a layer mask is a 1x1 placeholder surface that owns its sparse tile store (doc/maskStore.ts) */
   inf?: import('../doc/tileStore').TileStore
   constructor(
@@ -271,12 +273,13 @@ export class GPU {
   }
 
   /** Upload straight RGBA8 pixels into a surface (premultiplying) via a temporary texture. */
-  uploadRGBA8(s: Surface, x: number, y: number, w: number, h: number, data: Uint8ClampedArray | Uint8Array): void {
+  uploadRGBA8(s: Surface, x: number, y: number, w: number, h: number, data: Uint8ClampedArray | Uint8Array | ImageBitmap): void {
     const gl = this.gl
     const t = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, t)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h)
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data)
+    if (data instanceof ImageBitmap) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
+    else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     const p = this.program('upload', FS_VERT, UPLOAD_FRAG).use()

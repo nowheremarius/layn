@@ -49,6 +49,23 @@ export class PngStream {
     })
   }
 
+  /** Sub filtering a constant row leaves only its first pixel. */
+  solid(rgba: number): void {
+    const stride = this.w * 4 + 1
+    const rows = Math.max(1, Math.min(this.h, Math.floor((1 << 20) / stride)))
+    const band = new Uint8Array(rows * stride)
+    const view = new DataView(band.buffer)
+    for (let i = 0; i < rows; i++) {
+      band[i * stride] = 1
+      view.setUint32(i * stride + 1, rgba)
+    }
+    while (this.rows < this.h) {
+      const n = Math.min(rows, this.h - this.rows)
+      this.z.push(band.subarray(0, n * stride), false)
+      this.rows += n
+    }
+  }
+
   /** Append whole rows (length must be a multiple of w*4). */
   push(src: Uint8Array): void {
     const stride = this.w * 4

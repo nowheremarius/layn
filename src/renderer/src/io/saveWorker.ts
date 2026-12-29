@@ -9,7 +9,7 @@ import { zipSync } from 'fflate'
 import { PngStream } from './pngStream'
 
 type In =
-  | { t: 'begin'; id: number; w: number; h: number }
+  | { t: 'begin'; id: number; w: number; h: number; fill?: number }
   | { t: 'rows'; id: number; buf: ArrayBuffer }
   | { t: 'end'; id: number }
   | { t: 'cancel'; id: number }
@@ -42,6 +42,7 @@ scope.onmessage = (e): void => {
     switch (m.t) {
       case 'begin':
         jobs.set(m.id, new PngStream(m.w, m.h))
+        if (m.fill !== undefined) jobs.get(m.id)!.solid(m.fill)
         break
       case 'rows':
         jobs.get(m.id)?.push(new Uint8Array(m.buf))

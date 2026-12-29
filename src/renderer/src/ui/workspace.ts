@@ -233,8 +233,14 @@ export function installWorkspace(ctx: UIContext) {
       filters = el('layn-filters')
     let fav = false,
       pending = 0
-    const fill = () => {
+    let observer: IntersectionObserver | undefined
+    const cancelPreviews = () => {
+      observer?.disconnect()
       cancelAnimationFrame(pending)
+      pending = 0
+    }
+    const fill = () => {
+      cancelPreviews()
       const b = st.preset
       presetName.textContent = brushName(b)
       grid.replaceChildren()
@@ -248,6 +254,23 @@ export function installWorkspace(ctx: UIContext) {
         g.clearRect(0, 0, 164, 58)
         if (c) g.drawImage(c, 0, 0)
       }
+      const next = () => {
+        pending = 0
+        if (!app.engine.active && !app.input.drawing) queue.shift()?.()
+        if (queue.length) pending = requestAnimationFrame(next)
+      }
+      const cells = new Map<Element, () => void>()
+      observer = new IntersectionObserver((entries, owner) => {
+        if (owner !== observer) return
+        for (const e of entries) {
+          const draw = cells.get(e.target)
+          if (!e.isIntersecting || !draw) continue
+          cells.delete(e.target)
+          owner.unobserve(e.target)
+          queue.push(draw)
+        }
+        if (!pending && queue.length) pending = requestAnimationFrame(next)
+      }, { root: grid, rootMargin: '60px' })
       queue.push(() => preview(sample, b))
       for (const brush of list) {
         if (seen.has(brush.id)) continue
@@ -267,7 +290,8 @@ export function installWorkspace(ctx: UIContext) {
           library.toggleFavorite(brush.id)
         }
         grid.append(cell)
-        queue.push(() => preview(cv, brush))
+        cells.set(cell, () => preview(cv, brush))
+        observer.observe(cell)
       }
       if (!seen.size)
         grid.append(
@@ -275,10 +299,6 @@ export function installWorkspace(ctx: UIContext) {
             text: label('Правый клик по кисти добавит её в избранное', 'Right-click a brush to add it here'),
           }),
         )
-      const next = () => {
-        queue.shift()?.()
-        if (queue.length) pending = requestAnimationFrame(next)
-      }
       pending = requestAnimationFrame(next)
       const selected = grid.querySelector<HTMLElement>('.active')
       if (selected) grid.scrollTop = selected.offsetTop - grid.offsetTop
@@ -306,7 +326,7 @@ export function installWorkspace(ctx: UIContext) {
       }),
     )
     listen(library.events.on('change', fill))
-    listen(() => cancelAnimationFrame(pending))
+    listen(cancelPreviews)
     fill()
     const layers = section(label('Слои', 'Layers'), 'dock-layers', () => open('layers', layers))
     listen(renderLayerPanel(layers, ctx))

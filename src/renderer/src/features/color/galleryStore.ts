@@ -50,6 +50,7 @@ interface IndexFile {
 }
 
 export interface NewItemMeta {
+  sample?: boolean
   name?: string
   profile?: string
   dpi?: number
@@ -260,7 +261,7 @@ export class GalleryStore {
     })
     doc.name = this.get(id)!.name
     this.docIds.set(doc, id)
-    this.lastOpened = id
+    if (!meta.sample) this.lastOpened = id
     return id
   }
 
@@ -664,11 +665,12 @@ export class GalleryStore {
 
   // ------------------------------------------------------------------ misc
   /** A temporary compositor for a document that is not the open one (share / sample generation). */
-  static withCompositor<T>(gpu: GPU, doc: Document, fn: (c: Compositor) => Promise<T>): Promise<T> {
+  static async withCompositor<T>(gpu: GPU, doc: Document, fn: (c: Compositor) => Promise<T>): Promise<T> {
     const c = new Compositor(gpu, doc)
-    return fn(c).finally(() => {
-      c.composite.dispose()
-      ;(c as any).ping?.forEach((s: { dispose(): void }) => s.dispose())
-    })
+    try {
+      return await fn(c)
+    } finally {
+      c.dispose()
+    }
   }
 }

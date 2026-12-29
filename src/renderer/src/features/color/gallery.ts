@@ -613,9 +613,10 @@ export function installGallery(app: App, ui: UIContext): void {
     await store.load()
     const recoveryNote = await window.brushwork?.takeRecoveryNotice?.() // set when this page load follows a renderer crash / GPU reset
     store.startAutosave()
+    const lastId = store.lastOpened
     if (!store.seeded && !store.live().length) await seedSamples(app, store)
     if (await window.brushwork?.hasOpenFiles?.()) return // launched with a file (double-click .bwk): it opens instead of the last artwork
-    const last = store.lastOpened && store.get(store.lastOpened)
+    const last = lastId && store.get(lastId)
     if (last && !last.deleted) await guard('reopen', () => store.open(last.id))
     if (recoveryNote) app.notify(recoveryNote)
   })()
@@ -683,16 +684,24 @@ async function seedSamples(app: App, store: GalleryStore): Promise<void> {
   ]
   try {
     for (const [name, draw] of makers) {
+      // Give the workspace the first frame and yield between sample documents.
+      await new Promise<void>((done) => window.requestIdleCallback(() => done(), { timeout: 500 }))
       const cv = new OffscreenCanvas(W, H)
       draw(cv.getContext('2d')!)
-      const img = cv.getContext('2d')!.getImageData(0, 0, W, H)
       const doc = Document.create(app.gpu, W, H, { background: { color: [1, 1, 1], visible: false } })
-      app.gpu.uploadRGBA8(doc.layers[0].surface, 0, 0, W, H, img.data)
-      doc.name = name
-      await GalleryStore.withCompositor(app.gpu, doc, (c) => store.addDocument(doc, { name }, c))
-      doc.dispose()
+      try {
+        const bitmap = await createImageBitmap(cv, { premultiplyAlpha: 'none' })
+        try {
+          app.gpu.uploadRGBA8(doc.layers[0].surface, 0, 0, W, H, bitmap)
+        } finally {
+          bitmap.close()
+        }
+        doc.name = name
+        await store.addDocument(doc, { name, sample: true })
+      } finally {
+        doc.dispose()
+      }
     }
-    store.lastOpened = null
     store.saveIndex(true)
   } catch (e) {
     console.error('[gallery] seeding samples failed', e)

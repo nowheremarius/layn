@@ -81,11 +81,11 @@ class Pool {
   }
 
   /** Start a streaming PNG job on the next encoder worker. */
-  png(w: number, h: number): { rows(buf: ArrayBuffer): void; end(): Promise<ArrayBuffer>; cancel(): void } {
+  png(w: number, h: number, fill?: number): { rows(buf: ArrayBuffer): void; end(): Promise<ArrayBuffer>; cancel(): void } {
     this.ensure()
     const worker = this.enc[this.rr++ % this.enc.length]
     const id = ++this.seq
-    worker.postMessage({ t: 'begin', id, w, h })
+    worker.postMessage({ t: 'begin', id, w, h, fill })
     return {
       rows: (buf) => worker.postMessage({ t: 'rows', id, buf }, [buf]),
       end: () =>
@@ -299,6 +299,11 @@ async function readBands(gpu: GPU, stage: Surface, onBand: (b: ArrayBuffer) => v
 export async function encodeSurface(gpu: GPU, src: Surface, check: () => void): Promise<{ rev: number; gen: number; png: Promise<ArrayBuffer> }> {
   const rev = src.rev
   const gen = pool.gen
+  // A pristine layer or mask needs no staging surface or GPU readback.
+  if (src.fill.rev === rev) {
+    saveStats.encoded++
+    return { rev, gen, png: pool.png(src.w, src.h, src.fill.color).end() }
+  }
   const stage = toStraightStage(gpu, src)
   const job = pool.png(src.w, src.h)
   try {

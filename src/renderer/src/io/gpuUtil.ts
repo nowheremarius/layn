@@ -67,14 +67,24 @@ export function resample(gpu: GPU, src: Surface, dst: Surface, o: ResampleOpts =
  * Non-blocking readback of a small RGBA8 surface via a pixel-pack buffer + fence. Resolves with tightly packed
  * rows (row 0 = top). The GL pipeline is never stalled: the copy is polled from timers until the GPU signals.
  */
-const pbos = new Map<number, WebGLBuffer[]>()
+// Only keep the last capture size. Moving between projects must not retain
+// a pair of full-resolution buffers for every aspect ratio ever recorded.
+const pbos = new WeakMap<WebGL2RenderingContext, { size: number; buffers: WebGLBuffer[] }>()
 export function readbackAsync(gpu: GPU, s: Surface): Promise<Uint8Array<ArrayBuffer>> {
   const gl = gpu.gl
   const size = s.w * s.h * 4
   // pixel-pack buffers are pooled per size: no driver allocation per captured frame
-  const buf = pbos.get(size)?.pop() ?? gl.createBuffer()!
+  let cache = pbos.get(gl)
+  if (cache?.size !== size) {
+    for (const old of cache?.buffers ?? []) gl.deleteBuffer(old)
+    cache = { size, buffers: [] }
+    pbos.set(gl, cache)
+  }
+  const pool = cache.buffers
+  const reused = pool.pop()
+  const buf = reused ?? gl.createBuffer()!
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf)
-  gl.bufferData(gl.PIXEL_PACK_BUFFER, size, gl.STREAM_READ)
+  if (!reused) gl.bufferData(gl.PIXEL_PACK_BUFFER, size, gl.STREAM_READ)
   gl.bindFramebuffer(gl.FRAMEBUFFER, s.fbo)
   gl.readPixels(0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, 0)
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
@@ -83,8 +93,7 @@ export function readbackAsync(gpu: GPU, s: Surface): Promise<Uint8Array<ArrayBuf
   return new Promise((resolve, reject) => {
     let tries = 0
     const release = (): void => {
-      const pool = pbos.get(size) ?? pbos.set(size, []).get(size)!
-      if (pool.length < 2) pool.push(buf)
+      if (pbos.get(gl) === cache && pool.length < 2 && size * (pool.length + 1) <= 32 * 1024 * 1024) pool.push(buf)
       else gl.deleteBuffer(buf)
     }
     const poll = (): void => {
@@ -106,6 +115,8 @@ export function readbackAsync(gpu: GPU, s: Surface): Promise<Uint8Array<ArrayBuf
             } while (o < size && performance.now() - t < 2)
             gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
           } catch (e) {
+            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+            gl.deleteBuffer(buf)
             reject(e)
             return
           }
@@ -117,7 +128,7 @@ export function readbackAsync(gpu: GPU, s: Surface): Promise<Uint8Array<ArrayBuf
         }
         pump()
       } else if (r === gl.WAIT_FAILED || ++tries > 2000) {
-        release()
+        gl.deleteBuffer(buf)
         gl.deleteSync(sync)
         reject(new Error('GPU readback failed'))
       } else setTimeout(poll, 4)

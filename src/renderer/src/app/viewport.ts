@@ -10,6 +10,7 @@ import type { App } from './app'
 export function installViewport(app: App): void {
   const stage = app.canvas.parentElement!
   let raf = 0
+  let settle = 0
   let dpBox: { w: number; h: number } | undefined
   const run = (): void => {
     raf = 0
@@ -19,7 +20,8 @@ export function installViewport(app: App): void {
   const schedule = (): void => {
     if (!raf) raf = requestAnimationFrame(run)
     // rAF may be starved while the window is being moved between states: also settle on a timer
-    setTimeout(() => app.resize(), 120)
+    clearTimeout(settle)
+    settle = window.setTimeout(() => app.resize(), 120)
   }
   const ro = new ResizeObserver((entries) => {
     const b = entries[entries.length - 1]?.devicePixelContentBoxSize?.[0]
@@ -50,6 +52,7 @@ export function installViewport(app: App): void {
   watchDpr()
   let lastSync = 0
   setInterval(() => {
+    if (document.hidden) return
     // web contents smaller than its window (stale native view size): ask main to re-fit it
     if (window.outerWidth - window.innerWidth > 32 || window.outerHeight - window.innerHeight > 32) {
       if (Date.now() - lastSync > 1000) {
