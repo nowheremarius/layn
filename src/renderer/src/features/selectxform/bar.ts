@@ -52,7 +52,7 @@ export class Bar {
   constructor(private d: BarDeps) {
     injectCss()
     this.el = h('div', { class: 'sx-bar', style: 'display:none' })
-    document.body.append(this.el)
+    document.getElementById('app')!.append(this.el)
     // keep touches on the bar from reaching the canvas handlers
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation())
     onLangChange(() => this.mode && this.render())
