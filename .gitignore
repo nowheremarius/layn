@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# build output
+out/
+out-*/
+release/
+release-*/
+dist/
+
+*.err
+*.out
+*.log
+
+# secrets / local config
+.env
+.env.*
+
+# local user-data dirs (Electron profiles used by test drivers)
+user-data/
+userdata/
+*-userdata/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+resources/models/

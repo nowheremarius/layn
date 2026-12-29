@@ -1,0 +1,103 @@
+![layn. - Every line matters.](docs/brand/banner.svg)
+
+English · [Русский](README.ru.md)
+
+Layn is a free drawing app for Windows 10 and 11 (x64). You can paint with a pen or mouse, animate a drawing frame by frame and record your painting process. Switch between English and Russian in Settings.
+
+[Download the installer](https://github.com/nowheremarius/layn/releases/download/v0.7.0-beta/Layn-Setup-0.7.0-beta.exe) · [Download Portable](https://github.com/nowheremarius/layn/releases/download/v0.7.0-beta/Layn-Portable-0.7.0-beta.exe) · [Layn 0.7.0 Beta](https://github.com/nowheremarius/layn/releases/tag/v0.7.0-beta)
+
+Portable runs without installation. Both downloads are unsigned, so Windows may display a warning. Layn keeps its gallery in a separate profile. To open existing BWK files, use Import in the gallery.
+
+[Canvas](#canvas) · [Brushes](#brushes) · [Colour](#colour) · [Layers](#layers) · [Selection](#selection) · [Effects](#effects) · [Animation](#animation) · [Time-lapse](#time-lapse) · [File formats](#file-formats)
+
+## Canvas
+
+Open the gallery with `Ctrl+Alt+G` to create a canvas, import files, duplicate a drawing or organise related work into stacks. Layn saves your work in the gallery automatically. Save a separate BWK file to take a project to another computer.
+
+For a fixed canvas, set the width, height, resolution and colour profile. You can crop, rotate, flip or resize it later. An infinite canvas lets you draw in any direction. If you lose track of a sketch, return to the origin or fit all your marks on screen.
+
+A frame sets the area for export and time-lapse recording. Press `Ctrl+Shift+F` to toggle it. Choose a preset such as 9:16 for vertical video, 1:1 for a square image or A4 for print, or set your own dimensions. Work outside the frame stays in the project. On an infinite canvas, animation and pages require a frame.
+
+Use a square or isometric grid, perspective guides or symmetry to lay out a drawing. Turn on snapping to follow a guide. A floating reference window can display a source image or show the whole canvas while you work on a detail.
+
+## Brushes
+
+The library has 110 presets, including smudge tools and erasers. The Tattoo set contains Fine Liner, Bold Liner, Soft Shading and Dotwork.
+
+In Brush Studio you can change the shape and spacing of individual stamps, import textures, adjust grain and control how much paint the brush deposits and mixes. Pen movement can affect size, opacity and colour. Set the taper at each end of the stroke separately or combine two brushes into one.
+
+StreamLine steadies the stroke as you draw. Its setting also affects the final smoothing pass when you lift the pen. To straighten a line or refine an arc or circle, hold the pen in place at the end of the stroke. QuickShape recognises the shape and lets you adjust it.
+
+Organise brushes into sets, mark favourites and export a single brush or a whole set. The import preview flags duplicates and settings that could not be transferred. The Actions menu lets you back up and restore the brush library locally.
+
+### Pen and touch
+
+Layn reads tablet input through Windows Ink. Use Settings to check pen pressure, edit the pressure curve and assign actions to pen buttons. Tilt, barrel rotation, hover and the eraser end depend on the tablet and driver.
+
+Use two fingers to pan, zoom or rotate the canvas. Tap with two fingers to undo and three to redo. You can change gestures, keyboard shortcuts and the quick menu, move the sidebar to the other side or hide the interface. Display options include light and dark themes, higher contrast, larger text and reduced motion. Built-in lessons use a practice canvas.
+
+## Colour
+
+Pick a colour on the wheel, enter numeric values or sample the canvas with the eyedropper. The Harmony panel suggests colours that go with your selection. Save swatches to a palette or import `.swatches` and `.ase` files.
+
+Drag a colour into an outline and keep the pen down to adjust the fill threshold. To keep inks and colour separate, set the line art as a reference layer and fill on a blank layer underneath.
+
+You can assign a profile to a document or convert its colours to another profile. Layn supports sRGB, Display P3 and ICC profile import.
+
+## Layers
+
+Group, reorder, duplicate, merge or lock layers. Each layer has its own opacity and blend mode. Use a mask to hide part of a drawing, or clip a layer to the shape beneath it. Alpha lock lets you repaint existing marks without changing their edges.
+
+Edit text on the canvas and adjust the font, size, spacing and alignment. You can import fonts. To make several versions of a labelled drawing, keep the shared artwork on ordinary layers and put the labels on a language layer. Switching the language changes the labels.
+
+## Selection
+
+Trace a selection freehand, draw a rectangle or ellipse, or select an area by colour. You can add or subtract regions, invert the selection and feather the edges.
+
+Press `W` to pick an object in a photo. The bundled Fast model runs offline. You can download the Precise model separately or refine the edges with a brush.
+
+Copy a selection to a new layer, move it, rotate it, flip it or change its shape with a warp grid. You can lock the aspect ratio while scaling and use snapping to line up objects.
+
+## Effects
+
+Apply an adjustment to the whole layer or brush it onto part of the drawing. Colour adjustments include curves, colour balance, hue, saturation, brightness and gradient mapping.
+
+Gaussian blur softens edges. Motion blur follows a direction you choose. Other effects include sharpening, noise, bloom, halftone, chromatic aberration and glitch. Liquify pushes or twists parts of the image. Clone copies pixels from a point you choose.
+
+## Animation
+
+In Animation Assist, each top-level layer or group acts as a frame. Onion skinning shows nearby frames as translucent overlays. Reorder or duplicate frames on the timeline, hold a frame longer or change the playback rate. A shared background and foreground can stay in place throughout the sequence.
+
+For a comic or sketchbook, switch to Page Assist. Each top-level layer or group becomes a page. You can export the pages as a single PDF.
+
+## Time-lapse
+
+Layn records the drawing process. In the time-lapse editor you can hide undone actions, remove pauses, adjust the speed of individual sections and set a target duration. If your drawing has several language versions, you can compare them side by side and export separate videos.
+
+On an infinite canvas the recording follows the visible area unless you set a frame. Set one before drawing if you want the view to stay still.
+
+## File formats
+
+- **BWK** stores a Layn project with layers and masks. Keep a BWK copy for future edits.
+- **PSD** import and export preserve layers. Some blend modes, text and effects may look different in another editor.
+- **PNG, JPEG, WebP and TIFF** work for both import and export. Layn also opens BMP, GIF and `.procreate` files. Support for third-party formats is partial.
+- **PDF** can contain a single drawing or multiple pages. You can also export layers as separate PNG files.
+- **GIF, APNG, MP4, WebM and PNG sequences** are available for frame animation. Time-lapse recordings export to MP4.
+- **Brushes** use `.bwbrush` and `.bwbrushset`. Brushes imported from `.brush`, `.brushset` and `.abr` files may look or behave differently from the originals.
+
+## Build from source
+
+On Windows x64, install Node.js 22.12 or later and npm. Run these commands in the project directory.
+
+```sh
+npm ci
+npm run dist
+```
+
+The first build downloads the object selection model. The installer and portable executable appear in `release`.
+
+## License
+
+Layn is based on [WinCreative](https://github.com/lifechangee/WinCreative). The source code is available under the [GNU AGPL version 3 or later](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for component licenses.
+
+Copyright © 2026 WinCreative contributors and Layn contributors.
