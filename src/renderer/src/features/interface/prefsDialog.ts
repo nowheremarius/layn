@@ -558,17 +558,18 @@ export function openPrefs(app: App, tab = 'interface'): void {
     b.dataset.id = id
     tabsEl.append(b)
   }
-  const storageName=()=>{tabsEl.lastElementChild!.textContent=getLang()==='ru'?'Сохранение':'Saving'}
+  const storageName=()=>{tabsEl.querySelector('[data-id=storage]')!.textContent=getLang()==='ru'?'Сохранение':'Saving'}
   storageName()
   const search=h('input',{type:'search',class:'pref-search',placeholder:getLang()==='ru'?'Найти настройку':'Find setting'})
-  const terms=['тема язык цвет интерфейс масштаб курсор theme language colour accent size','нажим сглаживание перо задержка streamline quickshape pressure pen brush','касания жесты gestures touch','мышь кнопки перо mouse pen buttons','клавиатура сочетания shortcuts keys','quickmenu меню','планшет диагностика запись tablet diagnostics trace','экспорт импорт память кеш сброс настройки export import memory cache reset','версии сохранение версии автосохранение резервная копия backup save versions autosave']
+  const terms=['тема язык цвет интерфейс масштаб курсор theme language colour accent size','нажим сглаживание стабилизация стабилизатор стримлайн перо задержка streamline quickshape pressure pen brush smoothing stabilization','касания жесты gestures touch','мышь кнопки перо mouse pen buttons','клавиатура сочетания shortcuts keys','quickmenu меню','планшет диагностика запись tablet diagnostics trace','экспорт импорт память кеш сброс настройки export import memory cache reset','версии сохранение версии автосохранение резервная копия backup save versions autosave']
   search.oninput=()=>{
     const q=search.value.trim().toLowerCase()
+    tabsEl.querySelector('.no-match')?.remove()
     const buttons=[...tabsEl.querySelectorAll('button')]
     buttons.forEach((b,i)=>b.hidden=!(b.textContent+' '+terms[i]).toLowerCase().includes(q))
     const empty=!buttons.some(b=>!b.hidden)
     search.setCustomValidity(empty?(getLang()==='ru'?'Нет совпадений':'No matches'):'')
-    if(empty)buttons.forEach(b=>b.hidden=false)
+    if(empty)tabsEl.append(h('div',{class:'no-match',text:getLang()==='ru'?'Нет совпадений':'No matches'}))
     if(q&&!empty&&buttons.some(b=>!b.hidden)&&!buttons.some(b=>!b.hidden&&b.classList.contains('sel')))buttons.find(b=>!b.hidden)!.click()
     pane.querySelectorAll('.matched').forEach(n=>n.classList.remove('matched'))
     if(q)for(const n of pane.querySelectorAll('.prow,h4'))if(n.textContent?.toLowerCase().includes(q))n.classList.add('matched')

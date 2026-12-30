@@ -178,6 +178,7 @@ export function installGallery(app: App, ui: UIContext): void {
     if (!items.length) return
     const msg = items.length === 1 ? t('gallery.trash.confirmOne', { name: items[0].name }) : t('gallery.trash.confirmMany', { count: items.length })
     if (!(await confirmDialog(t('gallery.dialog.delete'), msg, t('core.common.delete')))) return
+    if (!(await store.canLeave())) return
     for (const i of items) store.trash(i.id)
     store.pruneStacks()
     selected.clear()

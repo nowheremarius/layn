@@ -1,3 +1,4 @@
+import { ephemeralDocs } from '../doc/ephemeral'
 import { t } from '../i18n'
 import { blobHooks } from '../doc/tileStore'
 import { tileMemory } from '../doc/tileMemory'
@@ -32,6 +33,9 @@ export interface ToolOverrideOptions {
 }
 
 export interface AppEvents {
+  beforeLeave: void
+  retired: Document
+  tabs: void
   saveState: void
   /** The active document was replaced (new / open). Rebind per-document listeners here. */
   doc: Document
@@ -109,6 +113,7 @@ export class App implements ToolHost {
     // autosave yields whenever a stroke is in progress
     saveHooks.busy = () => this.engine.active || this.input.drawing
     this.newDocument(2048, 2048)
+    this.markScratch()
 
     this.input = new PointerInput({
       canvas,
@@ -185,9 +190,48 @@ export class App implements ToolHost {
     return this.setDocument(Document.create(this.gpu, w, h, opts))
   }
 
+  readonly documents: Document[] = []
+  private views = new WeakMap<Document, View>()
+  private scratch?: Document
+
+  /** The empty startup canvas is replaceable until its first edit. */
+  keepDocument(doc: Document): void {
+    if (this.scratch === doc) this.scratch = undefined
+  }
+
+  private markScratch(): void {
+    this.scratch = this.doc
+  }
+
+  closeDocument(doc: Document): void {
+    const index = this.documents.indexOf(doc)
+    if (index < 0) return
+    this.documents.splice(index, 1)
+    if (doc === this.doc) {
+      const next = this.documents[index] ?? this.documents[index - 1]
+      if (next) this.setDocument(next)
+      else {
+        this.newDocument(2048, 2048)
+        this.markScratch()
+      }
+    } else {
+      this.retire(doc)
+      this.events.emit('tabs', undefined)
+    }
+  }
+
   setDocument(doc: Document): Document {
     this.input?.releaseAll()
     const old = this.doc
+    if (old && old !== doc && !ephemeralDocs.has(doc)) {
+      if (old === this.scratch) {
+        const index = this.documents.indexOf(old)
+        if (index >= 0) this.documents.splice(index, 1)
+        this.scratch = undefined
+      }
+      this.views.set(old, { ...this.view })
+    }
+    if (!ephemeralDocs.has(doc) && !this.documents.includes(doc)) this.documents.push(doc)
     this.unsubDoc?.()
     this.doc = doc
     if (this.compositor) this.compositor.setDocument(doc)
@@ -200,9 +244,11 @@ export class App implements ToolHost {
     else this.engine = new BrushEngine(this.gpu, doc)
     const off1 = doc.events.on('change', ({ rect }) => this.markDirty(rect))
     this.unsubDoc = () => off1()
-    if (old && old !== doc) this.retire(old)
+    if (old && old !== doc && !this.documents.includes(old)) this.retire(old)
     this.fullDirty = true
-    this.fit()
+    const view = this.views.get(doc)
+    if (view) this.setView(view)
+    else this.fit()
     this.events.emit('doc', doc)
     this.requestRender()
     return doc
@@ -219,11 +265,16 @@ export class App implements ToolHost {
         console.error('[app] dispose guard failed', e)
       }
     }
-    if (!holds.length) old.dispose()
+    const dispose = () => {
+      if (this.documents.includes(old)) return
+      this.events.emit('retired', old)
+      old.dispose()
+    }
+    if (!holds.length) dispose()
     else this.retiring.set(
         old,
         Promise.allSettled(holds).then(() => {
-          old.dispose()
+          dispose()
           this.retiring.delete(old)
         })
       )

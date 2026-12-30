@@ -79,18 +79,21 @@ export class QuickShape {
     strokeHooks.register('quickshape', (ctx) => this.makeAdapter(ctx), 10)
     overlay.addPainter((c) => this.paint(c), 30)
     overlay.addInteractor({ pick: (x, y) => this.pick(x, y) }, 0)
+    let unbind: (() => void) | undefined
     const hook = (): void => {
+      unbind?.()
       this.active = null
       this.updatePill()
       const doc = app.doc
-      doc.events.on('commit', () => {
+      const commit = doc.events.on('commit', () => {
         if (app.doc === doc && !this.internal && this.active) this.finish()
       })
-      doc.events.on('layers', () => {
+      const layers = doc.events.on('layers', () => {
         if (doc !== app.doc) return
         if (this.current && !this.current.valid()) this.current.abort()
         if (this.active && app.doc.activeId !== this.active.layerId) this.finish()
       })
+      unbind = () => { layers(); commit() }
     }
     hook()
     app.events.on('doc', hook)

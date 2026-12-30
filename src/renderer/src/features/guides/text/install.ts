@@ -53,15 +53,20 @@ export class TextManager {
     overlay.addPainter((c) => this.paint(c), 20)
     overlay.addInteractor({ pick: (x, y, e) => this.pick(x, y, e) }, 5)
     app.events.on('view', () => this.placeEditor())
-    const hook = (): void => {
-      this.flush()
+    app.events.on('beforeLeave', () => {
       this.stopEditing()
-      app.doc.events.on('layers', () => {
+      this.flush()
+    })
+    let unbind: (() => void) | undefined
+    const hook = (): void => {
+      unbind?.()
+      const layers = app.doc.events.on('layers', () => {
         if (this.editing && !this.cur()) this.stopEditing()
         this.overlay.redraw()
         this.emit()
       })
-      app.doc.events.on('commit', (e) => this.onCommit(e))
+      const commit = app.doc.events.on('commit', (e) => this.onCommit(e))
+      unbind = () => { layers(); commit() }
     }
     hook()
     app.events.on('doc', hook)

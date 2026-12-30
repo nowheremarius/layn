@@ -227,6 +227,7 @@ export function buildUI(app: App, root: HTMLElement): UIContext {
     offTitle.forEach((f) => f())
     offTitle = [app.doc.events.on('lang', syncTitle), app.doc.events.on('layers', syncTitle)]
   }
+  app.events.on('tabs', syncTitle)
   app.events.on('doc', () => (bindTitle(), syncTitle()))
   bindTitle()
   onLangChange(syncTitle)

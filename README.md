@@ -4,7 +4,7 @@ English · [Русский](README.ru.md)
 
 Layn is a free drawing app for Windows 10 and 11 (x64). You can paint with a pen or mouse, animate a drawing frame by frame and record your painting process. Switch between English and Russian in Settings.
 
-[Download the installer](https://github.com/nowheremarius/layn/releases/download/v1.0.0/Layn-Setup-1.0.0.exe) · [Download Portable](https://github.com/nowheremarius/layn/releases/download/v1.0.0/Layn-Portable-1.0.0.exe) · [Layn 1.0.0](https://github.com/nowheremarius/layn/releases/tag/v1.0.0)
+[Download the installer](https://github.com/nowheremarius/layn/releases/download/v1.2.0/Layn-Setup-1.2.0.exe) · [Download Portable](https://github.com/nowheremarius/layn/releases/download/v1.2.0/Layn-Portable-1.2.0.exe) · [Layn 1.2.0](https://github.com/nowheremarius/layn/releases/tag/v1.2.0)
 
 Layn checks for updates at startup. Choose **Update** to save your work and restart with the new version, or **Cancel** to keep drawing.
 
@@ -13,6 +13,12 @@ Portable runs without installation. Both downloads are unsigned, so Windows may 
 [Canvas](#canvas) · [Brushes](#brushes) · [Colour](#colour) · [Layers](#layers) · [Selection](#selection) · [Effects](#effects) · [Animation](#animation) · [Time-lapse](#time-lapse) · [File formats](#file-formats)
 
 ## Canvas
+
+Open a second drawing to see tabs above the brush controls. Use `Ctrl+Tab` and `Ctrl+Shift+Tab` to switch drawings. Press `Ctrl+W` to close the current one. Each open drawing keeps its own undo history, canvas position and zoom. Layn reopens the last active project on startup.
+
+Choose a workspace for drawing, line art, tattoos, painting or animation from the list above the canvas. Drag, collapse or detach the brush, layer and colour panels. Animation and page controls sit below the canvas.
+
+Pin drawings, mark favourites or switch from thumbnails to a list in the gallery. Before trying a different composition or colour scheme, create a version in the saving preferences. You can open that version as a separate copy.
 
 Open the gallery with `Ctrl+Alt+G` to create a canvas, import files, duplicate a drawing or organise related work into stacks. Layn saves your work in the gallery automatically. Save a separate BWK file to take a project to another computer.
 

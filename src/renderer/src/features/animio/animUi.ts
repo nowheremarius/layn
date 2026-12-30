@@ -62,7 +62,7 @@ export function installAnimationUi(app: App, ui: UIContext, hooks: StripHooks = 
     bp.addEventListener('change', () => ((s.blendPrimary = bp.checked), anim.refresh()))
     const lab = (t: string | I18nRef): HTMLElement => h('span', { class: 'lbl', text: t })
     strip.append(
-      h('div', { class: 'an-row' }, h('b', { text: tk('animio.anim.title') }), play, lab(tk('animio.anim.mode')), mode, lab(tk('animio.anim.fps')), fps, lab(tk('animio.anim.onion')), onion, lab(tk('animio.anim.before')), nb, lab(tk('animio.anim.after')), na, lab(tk('core.common.opacity')), op, cb, ca, lab(tk('animio.anim.primaryOnTop')), bp, btn(tk('animio.common.exportEllipsis'), () => openAnimExport(app, ui, anim), 'small'), btn(tk('core.common.close'), () => anim.setEnabled(false), 'small'))
+      h('div', { class: 'an-row' }, h('b', { text: tk('animio.anim.title') }), play, h('label', {}, lab(tk('animio.anim.mode')), mode), h('label', {}, lab(tk('animio.anim.fps')), fps), h('label', {}, lab(tk('animio.anim.onion')), onion), h('label', {}, lab(tk('animio.anim.before')), nb), h('label', {}, lab(tk('animio.anim.after')), na), h('label', {}, lab(tk('core.common.opacity')), op), cb, ca, h('label', {}, lab(tk('animio.anim.primaryOnTop')), bp), btn(tk('animio.common.exportEllipsis'), () => openAnimExport(app, ui, anim), 'small'), btn(tk('core.common.close'), () => anim.setEnabled(false), 'small'))
     )
 
     const frames = anim.frames()
@@ -101,7 +101,7 @@ export function installAnimationUi(app: App, ui: UIContext, hooks: StripHooks = 
     const unrole = [...anim.backgrounds(), ...anim.foregrounds()].map((l) => btn(tk('animio.anim.restore', { name: l.name }), () => anim.setRole(l.id, 'none'), 'small'))
     strip.append(
       list,
-      h('div', { class: 'an-row' }, lab(tk('animio.anim.frameOf', { n: cur + 1, total: frames.length })), btn(tk('core.common.duplicate'), () => anim.duplicateFrame(), 'small'), btn(tk('core.common.delete'), () => anim.deleteFrame(), 'small'), btn(tk('core.common.copy'), () => anim.copyFrame(), 'small'), btn(tk('core.common.paste'), () => anim.pasteFrame(), 'small'), lab(tk('animio.anim.hold')), hold, ...roleBtns, ...unrole)
+      h('div', { class: 'an-row' }, lab(tk('animio.anim.frameOf', { n: cur + 1, total: frames.length })), btn(tk('core.common.duplicate'), () => anim.duplicateFrame(), 'small'), btn(tk('core.common.delete'), () => anim.deleteFrame(), 'small'), btn(tk('core.common.copy'), () => anim.copyFrame(), 'small'), btn(tk('core.common.paste'), () => anim.pasteFrame(), 'small'), h('label', {}, lab(tk('animio.anim.hold')), hold), ...roleBtns, ...unrole)
     )
     allDirty = true
     scheduleThumbs()

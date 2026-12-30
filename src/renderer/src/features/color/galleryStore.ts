@@ -266,6 +266,8 @@ export class GalleryStore {
     })
     doc.name = this.get(id)!.name
     this.docIds.set(doc, id)
+    this.app.keepDocument(doc)
+    if (doc === this.app.doc) this.app.events.emit('tabs', undefined)
     if (!meta.sample) this.lastOpened = id
     return id
   }
@@ -384,7 +386,14 @@ export class GalleryStore {
       })
     }
     hook(this.app.doc)
-    this.app.events.on('doc', (d) => hook(d))
+    this.app.events.on('doc', d => {
+      hook(d)
+      const id = this.idOf(d)
+      if (id && id !== this.lastOpened) {
+        this.lastOpened = id
+        this.saveIndex()
+      }
+    })
     // an old document's GPU memory is only freed once its unsaved edits are safely written
     this.app.disposeGuards.push((doc) => (this.dirty.has(doc) || (this.pendingJobs.get(doc) ?? 0) > 0 ? this.enqueue(doc, false, false) : null))
     window.addEventListener('visibilitychange', () => {
@@ -409,13 +418,14 @@ export class GalleryStore {
   private failed = new WeakSet<Document>()
   private leaving = false
   async canLeave(): Promise<boolean> {
-    if (this.leaving) return false
+    if (this.leaving || this.app.input.drawing || this.app.engine.active) return false
+    this.app.events.emit('beforeLeave', undefined)
     this.leaving = true
     const doc = this.app.doc
     try {
       while (doc === this.app.doc) {
         await this.flush()
-        if (doc !== this.app.doc) return false
+        if (doc !== this.app.doc || this.app.input.drawing || this.app.engine.active) return false
         if (!this.dirty.has(doc) && !this.pendingJobs.get(doc)) return true
         // A later stroke is still dirty even after a successful write. Keep the canvas active.
         if (!this.failed.has(doc)) {
@@ -498,6 +508,11 @@ export class GalleryStore {
     const item = this.get(id)
     if (!item) return false
     if (!(await this.canLeave())) return false
+    const existing = this.app.documents.find(d => this.idOf(d) === id)
+    if (existing) {
+      if (existing !== this.app.doc) this.app.setDocument(existing)
+      return true
+    }
     const bytes = await api().read(id + '.bwk')
     if (!bytes) {
       this.app.notify(t('gallery.error.filesMissing'))
@@ -520,6 +535,12 @@ export class GalleryStore {
     // crash recovery: strokes journaled after the last full save are replayed, then saved right away
     const recovered = await this.journal.replay(doc, id)
     if (!(await this.canLeave())) { doc.dispose(); return false }
+    const concurrent = this.app.documents.find(d => this.idOf(d) === id)
+    if (concurrent) {
+      doc.dispose()
+      if (concurrent !== this.app.doc) this.app.setDocument(concurrent)
+      return true
+    }
     this.lastOpened = id
     this.app.setDocument(doc)
     this.journal.attach(doc, id)
@@ -564,8 +585,8 @@ export class GalleryStore {
     const it = this.get(id)
     if (!it || !name.trim()) return
     it.name = name.trim().slice(0, 100)
-    const cur = this.app.doc
-    if (this.docIds.get(cur) === id) cur.name = it.name
+    for (const doc of this.app.documents) if (this.idOf(doc) === id) doc.name = it.name
+    this.app.events.emit('tabs', undefined)
     this.saveIndex()
   }
 
@@ -609,6 +630,8 @@ export class GalleryStore {
   trash(id: string): void {
     const it = this.get(id)
     if (!it) return
+    const open = this.app.documents.find(d => this.idOf(d) === id)
+    if (open) this.app.closeDocument(open)
     it.deleted = Date.now()
     it.stackId = null
     if (this.lastOpened === id) this.lastOpened = null

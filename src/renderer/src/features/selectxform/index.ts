@@ -145,6 +145,7 @@ export function install(app: App, ui: unknown): void {
   app.state.events.on('tool', () => {
     if (mode) closeAll(true)
   })
+  app.events.on('beforeLeave', () => { if (xf.session) closeAll(true) })
   app.events.on('doc', () => {
     xf.abandon()
     sel.cancelPolygon()

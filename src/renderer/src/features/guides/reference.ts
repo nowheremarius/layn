@@ -36,7 +36,9 @@ export function installReference(app: App): { open(): void; close(): void } {
 
   const src = (): Src | null => (mode === 'canvas' ? mirror : img)
   const size = (): { w: number; h: number } => ({ w: cv.clientWidth, h: cv.clientHeight })
+  let fitted = true
   const fit = (): void => {
+    fitted = true
     const s = src()
     const { w, h: hh } = size()
     if (!s || !w) return
@@ -145,10 +147,29 @@ export function installReference(app: App): { open(): void; close(): void } {
 
   const open = (): void => {
     el.classList.add('open')
+    position()
     setMode(mode)
   }
   const close = (): void => el.classList.remove('open')
-  new ResizeObserver(() => el.classList.contains('open') && draw()).observe(el)
+  const stage = document.querySelector<HTMLElement>('#stage')!
+  let anchor: { x:number; y:number } | undefined
+  function position() {
+    if (!el.classList.contains('open')) return
+    const rect = stage.getBoundingClientRect()
+    const x = rect.right - el.offsetWidth - 8
+    const y = rect.bottom - el.offsetHeight - 8
+    el.style.left = Math.max(rect.left+8,Math.min(x,anchor?.x ?? x))+'px'
+    el.style.top = Math.max(rect.top+8,Math.min(y,anchor?.y ?? y))+'px'
+    el.style.right = el.style.bottom = 'auto'
+  }
+  new ResizeObserver(() => {
+    if (!el.classList.contains('open')) return
+    position()
+    if (fitted && src()) fit()
+    else draw()
+  }).observe(cv)
+  new ResizeObserver(position).observe(stage)
+  new MutationObserver(position).observe(document.body,{attributeFilter:['class']})
 
   // ---- move window
   hd.addEventListener('pointerdown', (e) => {
@@ -158,10 +179,8 @@ export function installReference(app: App): { open(): void; close(): void } {
     const dy = e.clientY - r.top
     hd.setPointerCapture(e.pointerId)
     const mv = (ev: PointerEvent): void => {
-      el.style.left = Math.max(0, Math.min(window.innerWidth - 60, ev.clientX - dx)) + 'px'
-      el.style.top = Math.max(0, Math.min(window.innerHeight - 30, ev.clientY - dy)) + 'px'
-      el.style.right = 'auto'
-      el.style.bottom = 'auto'
+      anchor={x:ev.clientX-dx,y:ev.clientY-dy}
+      position()
     }
     const up = (): void => {
       hd.removeEventListener('pointermove', mv)
@@ -180,6 +199,7 @@ export function installReference(app: App): { open(): void; close(): void } {
     return { x: e.clientX - r.left, y: e.clientY - r.top }
   }
   const zoomAt = (px: number, py: number, k: number): void => {
+    fitted = false
     const ns = Math.max(0.02, Math.min(64, v.s * k))
     k = ns / v.s
     v = { s: ns, x: px - (px - v.x) * k, y: py - (py - v.y) * k }
@@ -209,6 +229,7 @@ export function installReference(app: App): { open(): void; close(): void } {
     const p = local(e)
     if (ptrs.size === 1) {
       moved += Math.abs(p.x - old.x) + Math.abs(p.y - old.y)
+      fitted = false
       v = { ...v, x: v.x + p.x - old.x, y: v.y + p.y - old.y }
       ptrs.set(e.pointerId, p)
       draw()

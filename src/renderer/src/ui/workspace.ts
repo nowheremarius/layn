@@ -18,6 +18,7 @@ import { renderLayerPanel } from './layerPanel'
 import './workspace.css'
 import { managePanels, appearance } from './panels'
 import './layout.css'
+import { installDocuments } from './documents'
 
 const label = (ru: string, en: string) => (getLang() === 'ru' ? ru : en)
 const el = (cls: string) => h('div', { class: cls })
@@ -55,6 +56,23 @@ export function installWorkspace(ctx: UIContext) {
   const help = query('.tb-help')
   const modify = side.querySelector('.modify-btn')!
   root.append(bar, tabs, rail, dock, foot)
+  installDocuments(ctx, tabs)
+  const stage = query('#stage')
+  const strips = Array.from(document.querySelectorAll<HTMLElement>('.an-strip'))
+  function layout() {
+    const rect = stage.getBoundingClientRect()
+    const style = document.documentElement.style
+    const height = Math.max(0, ...strips.map((s) => s.offsetHeight))
+    style.setProperty('--strip-height', height ? height + 12 + 'px' : '0px')
+    style.setProperty('--stage-left', rect.left + 8 + 'px')
+    style.setProperty('--stage-span', Math.max(0, rect.width - 16) + 'px')
+    style.setProperty('--ref-height', Math.max(0, stage.clientHeight - 16) + 'px')
+  }
+  const bounds = new ResizeObserver(layout)
+  bounds.observe(stage)
+  for (const strip of strips) bounds.observe(strip)
+  new MutationObserver(layout).observe(document.body, { attributeFilter: ['class'] })
+  layout()
   const call = (group: MenuId, id: string) => {
     const it = menus[group].find((x) => x.id === id)
     if (it?.run && !it.disabled) {
@@ -81,7 +99,7 @@ export function installWorkspace(ctx: UIContext) {
     for (const f of dispose) f()
     dispose = []
     const listen = (f: () => void) => dispose.push(f)
-    for (const x of [bar, tabs, rail, dock, foot, top]) x.replaceChildren()
+    for (const x of [bar, rail, dock, foot, top]) x.replaceChildren()
     const preset = button(label('Библиотека кистей', 'Brush library'), () => open('lib-' + st.tool, preset))
     const sample = h('canvas', { width: 164, height: 58 }),
       presetName = h('span')

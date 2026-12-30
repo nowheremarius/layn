@@ -245,8 +245,12 @@ export class TimelapseRecorder {
     this.schedule(MIN_INTERVAL)
   }
 
+  resume(): void {
+    this.lastCommit = performance.now()
+  }
+
   private onTick(): void {
-    if (this.disposed || !this.enabled) return
+    if (this.app.doc !== this.doc || this.disposed || !this.enabled) return
     const now = performance.now()
     if (this.app.engine.active) {
       // long stroke in progress: count the time and capture a partial frame now and then
@@ -543,15 +547,10 @@ export function installTimelapse(app: App): TimelapseManager {
   const events = new Emitter<{ recorder: TimelapseRecorder }>()
   const mgr: TimelapseManager & { current: TimelapseRecorder | null } = { current: null, events }
   const attach = (doc: Document): void => {
-    const prev = mgr.current
-    if (prev && prev.doc !== doc) {
-      // the old document may still be autosaving (its .bwk embeds the recording): dispose after it is retired
-      const held = app.whenRetired(prev.doc)
-      if (held) void held.then(() => prev.dispose())
-      else prev.dispose()
-    }
     if (recorders.has(doc)) {
       mgr.current = recorders.get(doc)!
+      mgr.current.resume()
+      events.emit('recorder', mgr.current)
       return
     }
     const rec = new TimelapseRecorder(app, doc, pendingRestore.get(doc))
@@ -560,6 +559,7 @@ export function installTimelapse(app: App): TimelapseManager {
     mgr.current = rec
     events.emit('recorder', rec)
   }
+  app.events.on('retired', doc => recorders.get(doc)?.dispose())
   app.events.on('doc', attach)
   attach(app.doc)
   return mgr
