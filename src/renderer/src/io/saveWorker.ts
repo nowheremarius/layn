@@ -49,8 +49,9 @@ scope.onmessage = (e): void => {
         break
       case 'end': {
         const j = jobs.get(m.id)
-        if (!j) break
+        if (!j) throw new Error('PNG encoder unavailable')
         jobs.delete(m.id)
+        if (j.rows !== j.h) throw new Error('Incomplete PNG data')
         const png = j.finish()
         scope.postMessage({ t: 'png', id: m.id, png: png.buffer }, [png.buffer as ArrayBuffer])
         break
@@ -100,6 +101,9 @@ scope.onmessage = (e): void => {
       }
     }
   } catch (err) {
+    // The caller starts waiting only at end. Invalidate failed streams so
+    // end rejects even when an earlier error arrived before that point.
+    if (m.t === 'begin' || m.t === 'rows') jobs.delete(m.id)
     scope.postMessage({ t: 'err', id: (m as { id?: number }).id ?? -1, error: String(err) })
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "layn",
-  "version": "0.9.0-beta",
+  "version": "1.0.0",
   "description": "Digital painting for Windows. Every line matters.",
   "license": "AGPL-3.0-or-later",
   "homepage": "https://github.com/nowheremarius/layn",
@@ -71,7 +71,7 @@
     "portable": {
       "artifactName": "Layn-Portable-${version}.${ext}"
     },
-    "copyright": "Copyright (c) 2026 WinCreative contributors",
+    "copyright": "Copyright (c) 2026 Layn contributors",
     "extraResources": [
       {
         "from": "LICENSE",

@@ -90,6 +90,10 @@ class Pool {
       rows: (buf) => worker.postMessage({ t: 'rows', id, buf }, [buf]),
       end: () =>
         new Promise<ArrayBuffer>((ok, err) => {
+          if (!this.enc.includes(worker)) {
+            err(new Error('PNG encoder was reset'))
+            return
+          }
           this.waiting.set(id, { ok, err, w: worker })
           worker.postMessage({ t: 'end', id })
         }),
