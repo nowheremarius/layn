@@ -20,4 +20,3 @@ export class HoldTimer {
     clearTimeout(this.timer)
   }
 }
-

@@ -127,9 +127,7 @@ export class PaintTool implements Tool {
 
   move(samples: Sample[], host: ToolHost): void {
     if (!this.active) return
-    this.batch(() => {
-      for (const s of samples) this.feed(s, host)
-    })
+    for (const s of samples) this.feed(s, host)
   }
 
   end(host: ToolHost): void {
@@ -260,25 +258,9 @@ export class PaintTool implements Tool {
     }
   }
 
-  // A single GPU submission per output buffer and packet. Direct mixing reads
-  // the underlying pixels between dabs, so it always retains the original order.
-  private pending: DabEx[][] | null = null
-  private batch(draw: () => void): void {
-    if (!this.session || this.pending || (this.id !== 'brush' && this.id !== 'eraser')) return draw()
-    this.pending = [[], []]
-    try {
-      draw()
-      for (const target of [0, 1] as const) {
-        const dabs = this.pending[target]
-        if (dabs.length) this.host.engine.stamp(dabs, target)
-      }
-    } finally {
-      this.pending = null
-    }
-  }
-
   private makeChans(raw: boolean): void {
     const engine = this.host.engine
+    const queue = !!this.session && (this.id === 'brush' || this.id === 'eraser')
     const bypass = raw || !!this.adapter?.bypassSmoothing
     this.chans = this.defs.map((def, i) => {
       const sink: DabSink = {
@@ -288,17 +270,8 @@ export class PaintTool implements Tool {
             this.tip = { x: d.x, y: d.y }
           }
           if (strokeTrace.enabled) this.stamps += dabs.length
-          if (!this.pending) engine.stamp(dabs, target)
-          else {
-            const buffer = this.pending[target]
-            for (const dab of dabs) {
-              buffer.push(dab)
-              if (buffer.length === 2048) {
-                engine.stamp(buffer, target)
-                buffer.length = 0
-              }
-            }
-          }
+          if (queue) engine.queueStamp(dabs, target)
+          else engine.stamp(dabs, target)
         },
         restart: () => {}
       }
@@ -334,9 +307,7 @@ export class PaintTool implements Tool {
       engine.begin(this.layer, this.beginParams)
     }
     this.makeChans(raw || !!this.session)
-    this.batch(() => {
-      for (const s of !raw && this.session ? this.session.live : samples) this.feedThrough(s)
-    })
+    for (const s of !raw && this.session ? this.session.live : samples) this.feedThrough(s)
     if (preview) this.finishPipes()
     this.host.requestRender()
   }

@@ -197,6 +197,7 @@ export class BrushEngine {
 
   /** In-progress paint/erase stroke to overlay on its layer, or null. */
   get live(): LiveStroke | null {
+    this.flushQueued()
     if (!this.layer || !this.params || this.kind !== 'stamp' || this.directBlend) return null
     return {
       layerId: this.layer.id,
@@ -211,6 +212,7 @@ export class BrushEngine {
 
   /** Region modified since the last call (for scissored recompositing). */
   takeDirty(): Rect | null {
+    this.flushQueued()
     const r = this.frameDirty
     this.frameDirty = null
     return r
@@ -275,6 +277,28 @@ export class BrushEngine {
 
   // ------------------------------------------------------------------ stamping
   /** Stamp dabs. Paint/erase: into the stroke buffer (target 1 = dual brush). Smudge / wet mix: directly into the layer. */
+  // Unpresented dabs can be superseded by the corrected path before the next
+  // frame. Keep submission order within each independent brush surface.
+  private queued: [DabEx[], DabEx[]] = [[], []]
+
+  queueStamp(dabs: DabEx[], target: 0 | 1): void {
+    if (this.kind !== 'stamp' || this.directBlend) return this.stamp(dabs, target)
+    const buffer = this.queued[target]
+    for (const dab of dabs) {
+      buffer.push(dab)
+      if (buffer.length >= 2048) this.flushQueued()
+    }
+  }
+
+  private flushQueued(): void {
+    for (const target of [0, 1] as const) {
+      const buffer = this.queued[target]
+      if (!buffer.length) continue
+      this.stamp(buffer, target)
+      buffer.length = 0
+    }
+  }
+
   stamp(dabs: (Dab | DabEx)[], target: 0 | 1 = 0): void {
     if (!this.layer || !this.params || !dabs.length) return
     if (this.kind === 'smudge') this.stampDirect(dabs as DabEx[], false)
@@ -679,6 +703,7 @@ export class BrushEngine {
 
   /** Clear the stroke buffers: the same dabs will be stamped again (end taper). */
   restart(): void {
+    this.queued[0].length = this.queued[1].length = 0
     if (!this.layer || this.kind !== 'stamp') return
     const r = this.liveRect
     if (!r) return
@@ -723,6 +748,7 @@ export class BrushEngine {
     const layer = this.layer
     const params = this.params
     if (!layer || !params) return null
+    this.flushQueued()
     const rect = this.liveRect
     const gpu = this.gpu
     const doc = this.doc
@@ -795,6 +821,7 @@ export class BrushEngine {
   }
 
   cancel(): void {
+    this.queued[0].length = this.queued[1].length = 0
     if (!this.layer) return
     if (this.kind !== 'stamp' || this.directBlend) {
       // these write straight into the layer: record then revert so pixels are restored
