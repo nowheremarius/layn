@@ -94,7 +94,7 @@ class Track {
         }
         out.push(d)
         this.stored?.push(d)
-        this.prs.push(pr)
+        if (this.stored) this.prs.push(pr)
       }
     }
     return out
@@ -156,7 +156,7 @@ export class StrokePipeline {
 
   private feed(s: Sample): void {
     if (this.prevOut) {
-      const dt = Math.max(1, s.t - this.prevOut.t)
+      const dt = Math.max(.1, s.t - this.prevOut.t)
       const v = Math.hypot(s.x - this.prevOut.x, s.y - this.prevOut.y) / dt
       this.speed += (v - this.speed) * 0.35
     }

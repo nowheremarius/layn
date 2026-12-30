@@ -183,3 +183,16 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 .sidebar { gap: clamp(8px, 2vh, 16px); }
 @media (max-width: 1150px) { .tb-title { display: none; } }
 .sheet { background: color-mix(in srgb, var(--panel) 96%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+
+.stroke-settings select,.stroke-settings input[type=text],.popover select {max-width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px}
+.stroke-settings .prow select {max-width:52%}
+.stroke-settings details {padding:8px 0}
+.stroke-settings summary {cursor:pointer;margin-bottom:6px}
+.stroke-lab,.stroke-settings details input {max-width:100%}
+.stroke-lab {width:300px}
+.curve-wrap:has(.stroke-lab)>div {max-width:300px}
+.stroke-pad {max-width:100%;height:auto;cursor:crosshair}
+.stroke-lab .btn,.stroke-settings details>* {margin:3px 4px 3px 0}
+
+.curve-wrap:has(.stroke-lab) > div:first-child {width:300px;max-width:100%}
+.curve-wrap:has(.stroke-lab) .seg {display:flex;flex-wrap:wrap}

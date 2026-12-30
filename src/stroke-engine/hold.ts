@@ -27,40 +27,50 @@ function lengths(points: Pt[]): number[] {
   return out
 }
 
-/** Average locally in document space. Preserve corners with two straight arms. */
+/** Arc-distance quadratic fit. A linear average shrinks circles. Signed outer
+ * weights preserve quadratic curvature; hard turns split the fitting window. */
 export function smoothPath(src: Sample[], strength: number): Sample[] {
   if (!strength || src.length < 3) return src
-  const d = lengths(src)
-  const total = d[d.length - 1]
-  if (!total) return src
-  const radius = Math.max(4, Math.min(36, total * 0.055))
-  const tip = Math.min(12, total * 0.05)
-  let a = 0, b = 0
-  return src.map((p, i) => {
-    while (d[a] < d[i] - radius) a++
-    while (b + 1 < d.length && d[b + 1] <= d[i] + radius) b++
-    if (a === i || b === i) return p
-    const l = d[i] - d[a], r = d[b] - d[i]
-    if (!l || !r) return p
-    const sharp = distance(src[a], src[b]) < 0.9 * (l + r)
-    if (sharp && distance(src[a], p) > l * 0.96 && distance(p, src[b]) > r * 0.96) return p
-    // Multiple symmetric distances avoid amplifying periodic tablet jitter
-    // when a single pair happens to land at the opposite phase.
-    const span = Math.min(l, r)
-    let dx = 0, dy = 0
-    for (let j = 1; j <= 6; j++) {
-      const delta = span * j / 6
-      const left = pointAt(src, d, d[i] - delta)
-      const right = pointAt(src, d, d[i] + delta)
-      const weight = 7 - j
-      dx += weight * (left.x + right.x - 2 * p.x)
-      dy += weight * (left.y + right.y - 2 * p.y)
+  const d = lengths(src), total = d[d.length - 1]
+  if(!total)return src
+  const radius = Math.min(84, total*.09)
+  const corners=[0]
+  // Monotone cursors avoid allocating interpolated samples per neighbour.
+  let left=0,right=0
+  for(let i=1;i<src.length-1;i++){
+    const arm=Math.min(18,radius*.55)
+    while(left<i-1 && d[left+1]<=d[i]-arm)left++
+    right=Math.max(i+1,right)
+    while(right<src.length-1 && d[right]<d[i]+arm)right++
+    const a=src[left],b=src[i],c=src[right]
+    const u=distance(a,b),v=distance(b,c)
+    if(u<1e-6||v<1e-6)continue
+    const cos=((b.x-a.x)*(c.x-b.x)+(b.y-a.y)*(c.y-b.y))/(u*v)
+    if(cos<.6 && u>.94*(d[i]-d[left]) && v>.94*(d[right]-d[i]))corners.push(i)
+  }
+  corners.push(src.length-1)
+  const cursors=new Uint32Array(13)
+  let section=1
+  return src.map((p,i)=>{
+    if(i>corners[section])section++
+    const room=Math.min(d[i]-d[corners[section-1]],d[corners[section]]-d[i])
+    const span=Math.min(radius,room)
+    if(span<.001 || i===1 || i===src.length-2)return p
+    let x=0,y=0
+    for(let j=-6;j<=6;j++){
+      const at=d[i]+span*j/6
+      let k=cursors[j+6]
+      while(k>0 && d[k]>at)k--
+      while(k<src.length-2 && d[k+1]<at)k++
+      cursors[j+6]=k
+      const a=src[k],b=src[k+1]
+      const f=(at-d[k])/(d[k+1]-d[k]||1)
+      const weight=25-j*j
+      x+=weight*(a.x-p.x+(b.x-a.x)*f)
+      y+=weight*(a.y-p.y+(b.y-a.y)*f)
     }
-    // Leave the pen's approach and departure tangent intact. Fade in
-    // gradually so size/opacity taper and light pressure tips stay natural.
-    const u = Math.min(1, Math.max(0, Math.min(d[i], total - d[i]) / tip - 1))
-    const k = u * u * (3 - 2 * u) * strength / (100 * 42)
-    return { ...p, x: p.x + k * dx, y: p.y + k * dy }
+    const gain=Math.min(1,room/Math.min(12,radius))*strength/14300
+    return {...p,x:p.x+x*gain,y:p.y+y*gain}
   })
 }
 

@@ -1,3 +1,5 @@
+import { openPrefs } from '../features/interface/prefsDialog'
+import { modeSelect } from '../features/interface/strokeSettings'
 import { version } from '../../../../package.json'
 import type { UIContext, MenuId } from './registry'
 import { menus, panels, menuEvents } from './registry'
@@ -98,12 +100,29 @@ export function installWorkspace(ctx: UIContext) {
               slider.oninput = () => apply(slider.valueAsNumber)
               body.append(h('div', { class: 'layn-adjust' }, slider, field))
               if (suffix === '%' && max === 100 && name === label('Стабилизация', 'StreamLine')) {
+                const advanced = label('Настройки линии','Stroke settings')
+                const source=h('div',{class:'kbd'})
+                const syncSource=()=>{
+                  const v=prefs.v.stroke
+                  const describe=(id:string)=>{
+                    const p=v.profiles.find(p=>p.id===id)
+                    return p?p.name+' '+Math.round(p.amount*100)+'%':read()+'%'
+                  }
+                  source.textContent=v.devices?label('Мышь ','Mouse ')+describe(v.mouse)+' · '+label('Перо ','Pen ')+describe(v.pen):
+                    prefs.v.streamline===null?label('Из кисти','Brush setting'):label('Для всех кистей','All brushes')
+                }
+                const select=modeSelect()
+                syncSource()
+                select.addEventListener('change',syncSource)
+                slider.addEventListener('input',syncSource)
+                field.addEventListener('change',syncSource)
+                body.append(source,select,button(advanced,()=>{popovers.close();openPrefs(app,'pressure')},advanced))
                 const text = label('Использовать настройку кисти', 'Use brush setting')
                 body.append(
                   button(
                     text,
                     () => {
-                      prefs.set('streamline', null)
+                      prefs.v.stroke.devices=false; prefs.set('streamline', null)
                       popovers.close()
                     },
                     text,
@@ -119,7 +138,9 @@ export function installWorkspace(ctx: UIContext) {
       )
       trigger.className = 'layn-setting'
       const sync = () => {
-        value.textContent = read() + suffix
+        const stroke=name===label('Стабилизация','StreamLine')
+        value.textContent = stroke && prefs.v.stroke.devices ? label('Профили','Profiles') :
+          stroke && prefs.v.stroke.mode==='Raw' ? 'Raw' : read() + suffix
         trigger.title = name + ' ' + value.textContent
       }
       sync()
@@ -144,7 +165,7 @@ export function installWorkspace(ctx: UIContext) {
     control(
       label('Стабилизация', 'StreamLine'),
       () => Math.round(100 * (st.smoothingOverride ?? st.preset.streamline)),
-      (n) => prefs.set('streamline', n / 100),
+      (n) => {prefs.v.stroke.devices=false;prefs.set('streamline', n / 100)},
       100,
       '%',
     )

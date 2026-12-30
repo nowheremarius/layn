@@ -178,7 +178,16 @@ body.rh #app #stage {
 .layn-adjust input[type='number'] {
   width: 60px;
 }
-.layn-adjust + button,
+.layn-adjust ~ .kbd {margin-top:8px;overflow-wrap:anywhere}
+.layn-adjust ~ button,.layn-adjust ~ select {
+  display:block;
+  width:100%;
+  margin-top:6px;
+  min-height:30px;
+  cursor:pointer;
+}
+.layn-adjust ~ button:hover {background:var(--line)}
+.layn-adjust ~ button,
 .layn-adjust input[type='number'] {
   background: var(--panel2);
   color: var(--text);

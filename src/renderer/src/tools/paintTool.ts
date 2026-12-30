@@ -1,10 +1,11 @@
+import { strokeTrace } from '../input/strokeTrace'
 import { StrokeSession } from '../../../stroke-engine'
 import { prefs } from '../input/prefs'
 import { resolveStroke } from '../input/strokeProfiles'
 import { inverseCommand } from '../core/undo'
 import type { PipelineOptions } from '../core/pipeline'
 import { t } from '../i18n'
-import { BrushPreset, clampBrushOpacity, clampBrushSize } from '../core/brush'
+import { isBlendingMode, BrushPreset, clampBrushOpacity, clampBrushSize } from '../core/brush'
 import { StrokePipeline, DabSink, stabilizedPath } from '../core/pipeline'
 import { makePressureCurve } from '../core/pressure'
 import type { Sample } from '../core/types'
@@ -39,6 +40,7 @@ export class PaintTool implements Tool {
   private options!: PipelineOptions
   private defs!: (StrokeChannel | null)[]
   private correction?: { samples: Sample[]; done: Parameters<StrokeApi['correct']>[1] }
+  private stamps=0
   private session?: StrokeSession
   private api: StrokeApi = {
     layerId: '',
@@ -94,8 +96,10 @@ export class PaintTool implements Tool {
     this.correction = undefined
     this.prepareChannels()
     const zoom = (host as unknown as {view?:{zoom:number}}).view?.zoom
-    this.session = this.mode !== 'smudge' && !this.adapter?.bypassSmoothing
+    const direct = this.mode==='paint' && (isBlendingMode(preset.render.mode)||preset.render.blendMode!=='normal'||preset.render.luminance)
+    this.session = !direct && this.mode !== 'smudge' && !this.adapter?.bypassSmoothing
       ? new StrokeSession(resolveStroke(prefs.v.stroke,preset,this.options.smoothing,s.pointerType,zoom)) : undefined
+    this.stamps=0
     this.makeChans(!!this.session)
     this.beginParams = { mode: this.mode, preset, color: state.rgb, opacity: clampBrushOpacity(preset, state.settings.opacity) * preset.opacity }
     engine.begin(layer, this.beginParams)
@@ -115,6 +119,7 @@ export class PaintTool implements Tool {
     const extra = this.adapter?.end?.(this.api) ?? []
     for (const s of extra) this.accept(s)
     const session=this.session
+    const start=strokeTrace.enabled?performance.now():0
     if(session && !this.correction && session.live.length>1 && session.options.profile!=='Raw') {
       try {
         const final=session.finish()
@@ -132,6 +137,8 @@ export class PaintTool implements Tool {
     if (!this.correction) this.finishPipes()
     const pushes = this.correction ? host.doc.history.pushes : null
     const res = host.engine.end()
+    if(session && strokeTrace.enabled && res)
+      strokeTrace.capture(session,this.correction?.samples??session.finish(),this.options.seed,this.preset!.id,performance.now()-start,this.stamps)
     const original = pushes !== null && host.doc.history.pushes === pushes + 1 ? host.doc.history.top : null
     if (res) {
       const type = res.mode === 'erase' ? 'erase' : res.mode === 'smudge' ? 'smudge' : 'stroke'
@@ -215,6 +222,7 @@ export class PaintTool implements Tool {
             const d = dabs[dabs.length - 1]
             this.tip = { x: d.x, y: d.y }
           }
+          if(strokeTrace.enabled)this.stamps+=dabs.length
           engine.stamp(dabs, target)
         },
         restart: () => {}

@@ -57,7 +57,10 @@ export class StrokeSession {
   append(input:Sample): Sample | undefined {
     if(this.closed || !Number.isFinite(input.x) || !Number.isFinite(input.y)) return
     const last=this.raw.at(-1)
-    const s={...input, t:Math.max(last?.t ?? 0,Number.isFinite(input.t)?input.t:last?.t ?? 0),
+    const s={...input,
+      tiltX:Number.isFinite(input.tiltX)?Math.max(-90,Math.min(90,input.tiltX)):last?.tiltX??0,
+      tiltY:Number.isFinite(input.tiltY)?Math.max(-90,Math.min(90,input.tiltY)):last?.tiltY??0,
+      twist:Number.isFinite(input.twist)?input.twist:last?.twist??0, t:Math.max(last?.t ?? 0,Number.isFinite(input.t)?input.t:last?.t ?? 0),
       pressure:Number.isFinite(input.pressure)?clamp(input.pressure):last?.pressure ?? 1}
     if(last && s.t===last.t && !distance(s,last) && s.pressure===last.pressure &&
       s.twist===last.twist && s.tiltX===last.tiltX && s.tiltY===last.tiltY) return
@@ -84,10 +87,12 @@ export class StrokeSession {
     return p
   }
 
+  get preview(){return this.selected??this.live}
+
   advance(now:number) {
     if(this.closed || !this.anchor || this.profile==='Raw' || this.options.hold==='off' ||
        now-this.anchor.t < (this.options.delay??500))return null
-    const decision=decide(this.raw,this.options.minimum??40)
+    const decision=decide(this.path(),this.options.minimum??40)
     if(!decision)return null
     if(this.options.hold==='curve')return {shape:null}
     if(this.options.hold==='shape'&&!decision.shape&&!decision.close)return null
@@ -95,16 +100,16 @@ export class StrokeSession {
   }
 
   /** Symmetric spatial pass. Preserve the time and dynamics of each source sample.
-   * Use the live displacement only as a local budget, never chase the pen after up. */
+   * Keep the input order and project the filtered dynamics onto the corrected path. */
   path(intensive=false): Sample[] {
     const n=this.raw.length
     if(n<3 || !this.strength)return this.live.map((p,i)=>i===n-1?{...p,x:this.raw[i].x,y:this.raw[i].y}:p)
     const strong=intensive || this.profile==='Intensive'
-    const target=smoothPath(this.raw,this.strength*(strong?100:76))
+    const target=smoothPath(this.raw,(1-Math.pow(1-this.strength,strong?4:2))*100)
     return target.map((p,i)=>{
       const s=this.raw[i], l=this.live[i]
       const delta=distance(p,s)
-      const cap=Math.min(strong?6:4, (strong?7:5)*this.strength)/(1+distance(l,s)*this.zoom*.025)/this.zoom
+      const cap=(strong?6:4)*this.strength/this.zoom
       const a=delta>cap?cap/delta:1
       return {...l,x:s.x+(p.x-s.x)*a,y:s.y+(p.y-s.y)*a}
     })
@@ -113,6 +118,7 @@ export class StrokeSession {
   choose(choice: 'original'|'curve'|Shape) {
     if(this.closed)return []
     const base=this.path(false)
+    if(!base.length)return []
     this.selected=choice==='original'?this.live.map((p,i)=>i===this.live.length-1?base[i]:p)
       :choice==='curve'?this.path(true):shapeSamples(choice,base)
     return this.selected

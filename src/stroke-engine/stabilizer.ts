@@ -36,7 +36,7 @@ class OneEuro {
       this.t = tMs
       return [x, y]
     }
-    const dt = Math.max(0.001, Math.min(0.1, (tMs - this.t) / 1000))
+    const dt = Math.max(0.00001, Math.min(0.1, (tMs - this.t) / 1000))
     this.t = tMs
     const ad = OneEuro.alpha(1, dt)
     const rx = (x - this.px) / dt
@@ -73,7 +73,7 @@ export class InputStabilizer {
   push(raw: Sample): Sample {
     this.last = raw
     if (this.prevRaw) {
-      const dt = Math.max(1, raw.t - this.prevRaw.t)
+      const dt = Math.max(.01, raw.t - this.prevRaw.t)
       const v = Math.hypot(raw.x - this.prevRaw.x, raw.y - this.prevRaw.y) / dt
       this.speed += (v - this.speed) * 0.3
     }
@@ -111,19 +111,7 @@ export class InputStabilizer {
 
   /** Extra samples so the stabilised path catches up with the last raw sample. */
   finish(): Sample[] {
-    const out: Sample[] = []
-    const l = this.last
-    if (!l) return out
-    const lag = this.s.amount > 0 || this.s.stabilization > 0 || this.s.motionFiltering > 0
-    if (!lag) return out
-    let prev: Sample | null = null
-    for (let i = 0; i < 120; i++) {
-      const o = this.push({ ...l, t: (prev?.t ?? l.t) + 8 })
-      prev = o
-      out.push(o)
-      if (Math.hypot(l.x - o.x, l.y - o.y) < 0.3) break
-    }
-    out.push({ ...l })
-    return out
+    if (!this.last || !(this.s.amount || this.s.stabilization || this.s.motionFiltering)) return []
+    return [{...this.last}]
   }
 }

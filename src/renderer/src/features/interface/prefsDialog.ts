@@ -1,3 +1,6 @@
+import { strokeTrace } from '../../input/strokeTrace'
+import { getLang } from '../../i18n'
+import { profileControls, strokePad } from './strokeSettings'
 import type { App } from '../../app/app'
 import { PRESSURE_PRESETS } from '../../core/pressure'
 import { ActionDef, actionCategory, actionLabel, listActions } from '../../input/actions'
@@ -10,7 +13,7 @@ import { clearThumbnails } from '../brushes/preview'
 import { isProjecting, toggleProjector } from './projector'
 import { h } from '../../ui/dom'
 import { createCurveEditor } from './curveEditor'
-import { createDiagnostics, createTestPad } from './diagnostics'
+import { createDiagnostics } from './diagnostics'
 import { buildRadial, slotLabel } from './quickMenu'
 
 // ------------------------------------------------------------------ small control builders
@@ -115,13 +118,23 @@ const interfaceTab: Builder = (pane) => {
 }
 
 const pressureTab: Builder = (pane, app) => {
+  const useShared = profileControls(pane,app)
   let amount = P.v.streamline ?? app.state.preset.streamline
   const control = slider(0, 1, 0.01, () => amount, v => {
+    useShared()
     amount = v
     P.set('streamline', v)
     global.classList.add('on')
   }, v => Math.round(v * 100) + '%')
-  const global = toggle(() => P.v.streamline !== null, on => P.set('streamline', on ? amount : null))
+  const global = toggle(() => P.v.streamline !== null, on => {
+    useShared()
+    P.set('streamline', on ? amount : null)
+    if(!on) {
+      amount=app.state.preset.streamline
+      control.querySelector('input')!.value=String(amount)
+      control.lastElementChild!.textContent=Math.round(amount*100)+'%'
+    }
+  })
   pane.append(
     row(tk('interface.prefs.global_streamline'), tk('interface.prefs.override_every_brush_s_own_streamline'), global),
     row(tk('interface.prefs.streamline_amount'), null, control)
@@ -132,7 +145,7 @@ const pressureTab: Builder = (pane, app) => {
     P.touch('pressureCurve')
   }
   ed = createCurveEditor(300, () => curveObj as never, apply)
-  const pad = createTestPad(app, 300, 150, (_e, cal) => ed.setLive(cal > 0 ? cal : null))
+  const pad = strokePad(app, (cal) => ed.setLive(cal > 0 ? cal : null))
   const presets = h('div', { class: 'seg', style: 'margin-top:8px;flex-wrap:wrap' })
   for (const [name, c] of Object.entries(PRESSURE_PRESETS)) {
     presets.append(
@@ -171,6 +184,7 @@ const pressureTab: Builder = (pane, app) => {
     app.input.calibrator.enabled = v
   })))
   pane.append(row(tk('interface.prefs.reset_pressure_curve'), null, h('button', { class: 'btn', text: tk('interface.prefs.reset'), onclick: () => { P.v.pressureCurve = defaultPrefs().pressureCurve; apply(); ed.redraw() } })))
+  return pad.dispose
 }
 
 const GESTURE_ROWS: [keyof Prefs['gestures'], I18nRef][] = [
@@ -366,7 +380,14 @@ const quickMenuTab: Builder = (pane, _app, rerender) => {
   void slotLabel
 }
 
-const diagTab: Builder = (pane, app) => {
+const diagTab: Builder = (pane, app, rerender) => {
+  const ru=getLang()==='ru'
+  const trace=strokeTrace.last
+  pane.append(row(ru?'Запись штриха':'Stroke diagnostics',ru?'Хранить последнюю линию в памяти до отключения':'Keep the last stroke in memory until switched off',
+    toggle(()=>strokeTrace.enabled,enabled=>{strokeTrace.enabled=enabled;if(!enabled)strokeTrace.last=null;rerender()})))
+  if(trace)pane.append(row(ru?'Последняя линия':'Last stroke',
+    trace.raw.length+' → '+trace.result.length+' · '+trace.finishMs.toFixed(2)+' ms · '+trace.stamps+(ru?' отпечатков':' stamps'),
+    h('button',{class:'btn',text:ru?'Сохранить JSON':'Save JSON',onclick:()=>void window.brushwork?.saveFile({defaultName:'Layn-stroke.json',filters:[{name:'JSON',extensions:['json']}],data:new TextEncoder().encode(JSON.stringify(trace))})})))
   const d = createDiagnostics(app)
   pane.append(h('h4', { text: tk('interface.prefs.tablet_diagnostics') }), d.el)
   return () => d.dispose()

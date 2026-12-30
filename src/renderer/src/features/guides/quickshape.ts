@@ -1,3 +1,4 @@
+import { isBlendingMode } from '../../core/brush'
 import { resolveStroke } from '../../input/strokeProfiles'
 import type { App } from '../../app/app'
 import type { Sample } from '../../core/types'
@@ -147,6 +148,8 @@ export class QuickShape {
     const doc = app.doc, layer = doc.activeLayer, mask = layer.editingMask
     const config = { ...projectHold(doc) }
     const resolved=resolveStroke(prefs.v.stroke,app.state.preset,app.state.smoothing,ctx.first.pointerType)
+    const render=app.state.preset.render
+    if(isBlendingMode(render.mode)||render.luminance||render.blendMode!=='normal')return null
     const hold=resolved.hold
     if (resolved.profile==='Raw'||hold==='off'||!config.enabled || ctx.mode !== 'paint' || ctx.layerId !== layer.id) return null
     const valid = (): boolean => app.doc === doc && doc.activeLayer === layer && layer.editingMask === mask
@@ -428,6 +431,7 @@ export function buildQuickShapePanel(app: App): FloatPanel {
     ],
     () => (st.smoothingOverride === null ? 'brush' : 'custom'),
     (v) => {
+      prefs.v.stroke.devices=false
       prefs.set('streamline', v === 'brush' ? null : (st.smoothingOverride ?? st.preset.streamline))
       sl.update()
     }
@@ -440,6 +444,7 @@ export function buildQuickShapePanel(app: App): FloatPanel {
     1,
     () => Math.round((st.smoothingOverride ?? st.preset.streamline) * 100),
     (v) => {
+      prefs.v.stroke.devices=false
       prefs.set('streamline', v / 100)
       useBrush.update()
     },

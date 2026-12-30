@@ -99,13 +99,22 @@ export class StrokeBuilder {
 
   private segment(p0: Sample, p1: Sample, p2: Sample, p3: Sample, out: PathPoint[]): void {
     const chord = Math.hypot(p2.x - p1.x, p2.y - p1.y)
+    // Clamp tangents at reversals and straight-sided corners. A uniform spline
+    // otherwise overshoots a short segment after a long input gap.
+    const tangent = (a:Sample,b:Sample,c:Sample) => {
+      const x=b.x-a.x,y=b.y-a.y,u=c.x-b.x,v=c.y-b.y
+      const m=Math.hypot(x,y),n=Math.hypot(u,v)
+      if(!m||!n||x*u+y*v<.55*m*n)return 0
+      return Math.min(1,2*Math.min(m,n)/(m+n))
+    }
+    const start=tangent(p0,p1,p2),end=tangent(p1,p2,p3)
     const steps = Math.max(1, Math.min(96, Math.ceil(chord / 1.5)))
     let prev: Sample = p1
     for (let i = 1; i <= steps; i++) {
       const t = i / steps
       const cur = lerpSample(p1, p2, t)
-      cur.x = catmullRom(p0.x, p1.x, p2.x, p3.x, t)
-      cur.y = catmullRom(p0.y, p1.y, p2.y, p3.y, t)
+      cur.x = catmullRom(p2.x+(p0.x-p2.x)*start, p1.x, p2.x, p1.x+(p3.x-p1.x)*end, t)
+      cur.y = catmullRom(p2.y+(p0.y-p2.y)*start, p1.y, p2.y, p1.y+(p3.y-p1.y)*end, t)
       const d = Math.hypot(cur.x - prev.x, cur.y - prev.y)
       if (d > 1e-9) {
         this.lastAngle = Math.atan2(cur.y - prev.y, cur.x - prev.x)
