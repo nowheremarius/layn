@@ -20,7 +20,7 @@ export interface StrokeApi {
   readonly mode: PaintMode
   /** Discard the live stroke and re-stamp it from these samples (raw bypasses smoothing). Ignored for smudge. */
   replace(samples: Sample[], raw?: boolean, preview?: boolean): void
-  stabilized(samples: Sample[]): { path: Sample[]; amount: number }
+  stabilized(samples: Sample[]): { path: Sample[]; amount: number; intensive?: Sample[] }
   correct(samples: Sample[], done: (repaint: (path: Sample[]) => boolean) => void): void
 }
 

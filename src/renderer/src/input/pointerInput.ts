@@ -310,7 +310,8 @@ export class PointerInput {
     this.touchSm = null
     // fingers have their own pressure curve (Preferences > Pressure)
     this.h.state.pressureCurve = { points: e.pointerType === 'touch' ? prefs.v.touchPressureCurve : prefs.v.pressureCurve }
-    if (this.h.strokeBegin(this.toSample(e, r, size))) {
+    this.lastContact = this.toSample(e, r, size)
+    if (this.h.strokeBegin(this.lastContact)) {
       this.strokeId = e.pointerId
       this.strokeType = e.pointerType
       this.strokeMoved = 0
@@ -536,9 +537,11 @@ export class PointerInput {
   private emitMoves(e: PointerEvent, r: DOMRect, size: { w: number; h: number }, list = e.getCoalescedEvents?.() ?? []): void {
     const evs = list.length ? list : [e]
     const samples = evs.map((ev) => this.toSample(ev, r, size))
+    this.lastContact = samples.at(-1)
     this.h.strokeMove(samples)
   }
 
+  private lastContact?: Sample
   private up = (e: PointerEvent): void => {
     if (e.pointerType === 'pen') {
       this.penButtonEdges(e)
@@ -563,8 +566,16 @@ export class PointerInput {
     if (this.eyedropActive && !this.hasMode('eyedropper')) this.endEyedrop()
     if (this.penHold.ms) this.penHold.stop()
     if (e.pointerId === this.strokeId) {
-      // pen/mouse pointercancel (device hand-over, OS gesture, load) keeps the stroke; only a touch gesture discards it
-      this.finishStroke(false)
+      if (e.type === 'pointerup' && this.lastContact) {
+        const rect = this.h.canvas.getBoundingClientRect()
+        const size = this.h.cssSize()
+        const p = screenToDoc(this.h.getView(), e.clientX-rect.left, e.clientY-rect.top, size.w, size.h)
+        // A release is not a fresh pressure measurement. Keep the last contact dynamics.
+        if (Math.hypot(p.x-this.lastContact.x,p.y-this.lastContact.y) > .01)
+          this.h.strokeMove([{...this.lastContact,...p,t:e.timeStamp}])
+      }
+      this.lastContact = undefined
+      this.finishStroke(e.type === 'pointercancel')
     }
     if (e.pointerType === 'pen' && e.type === 'pointerup' && !(e.buttons & 6)) this.penButtons.set(e.pointerId, 0)
   }

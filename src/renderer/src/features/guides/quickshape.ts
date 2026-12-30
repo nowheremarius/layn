@@ -1,3 +1,4 @@
+import { resolveStroke } from '../../input/strokeProfiles'
 import type { App } from '../../app/app'
 import type { Sample } from '../../core/types'
 import { strokeHooks } from '../../tools/strokeHooks'
@@ -145,13 +146,16 @@ export class QuickShape {
     const { app } = this
     const doc = app.doc, layer = doc.activeLayer, mask = layer.editingMask
     const config = { ...projectHold(doc) }
-    if (!config.enabled || ctx.mode !== 'paint' || ctx.layerId !== layer.id) return null
+    const resolved=resolveStroke(prefs.v.stroke,app.state.preset,app.state.smoothing,ctx.first.pointerType)
+    const hold=resolved.hold
+    if (resolved.profile==='Raw'||hold==='off'||!config.enabled || ctx.mode !== 'paint' || ctx.layerId !== layer.id) return null
     const valid = (): boolean => app.doc === doc && doc.activeLayer === layer && layer.editingMask === mask
     const pts: Sample[] = []
     let api: StrokeApi
     let preview: Decision | null = null
     let base: Sample[] = []
     let amount = 0
+    let intensive: Sample[] | undefined
     let selected: Sample[] | null = null
     let shape: Shape | null = null
     let perfect = false
@@ -175,6 +179,7 @@ export class QuickShape {
       if (!preview) return false
       if (key === 'Escape') { abort(); return true }
       const candidate = key === '3' ? preview.shape : key === '4' ? preview.close : null
+      if(key==='2' && hold==='shape') return false
       if (!candidate && key !== '1' && key !== '2') return false
       choice = key
       try {
@@ -183,7 +188,7 @@ export class QuickShape {
         // Process the same stabilized path on each choice. Never run it
         // through StreamLine a second time or soften exact shape geometry.
         selected = shape ? shapeSamples(shape, base)
-          : key === '2' && amount > 0 ? smoothPath(base, amount * 100) : pts
+          : key === '2' && amount > 0 ? (intensive ?? smoothPath(base, amount * 100)) : pts
         api.replace(selected, selected !== pts)
         for (const child of this.choices.children) child.classList.toggle('primary', child.id === 'qs-' + key)
       } catch (error) {
@@ -198,18 +203,21 @@ export class QuickShape {
       const stabilized = api.stabilized(pts)
       base = stabilized.path
       amount = stabilized.amount
+      intensive=stabilized.intensive
       preview = decide(base, config.minLength)
       if (!preview) return
+      if (hold==='curve') preview={shape:null}
+      if (hold==='shape' && !preview.shape && !preview.close) { preview=null; return }
       perfect = this.shiftDown || this.touches.size >= 2
       const add = (k: string, label: string): void => {
         this.choices.append(h('button', { id: 'qs-' + k, class: 'bwf-btn', text: k + ' · ' + label, onclick: () => choose(k) }))
       }
       add('1', t('guides.quickshape.original'))
-      add('2', t('guides.quickshape.smooth') + ' ' + Math.round(amount * 100) + '%')
+      if(hold!=='shape') add('2', t('guides.quickshape.smooth') + ' ' + Math.round(amount * 100) + '%')
       if (preview.shape) add('3', this.label(preview.shape))
       if (preview.close) add('4', t('guides.quickshape.close'))
       this.choices.style.display = 'flex'
-      choose(preview.shape ? '3' : '2')
+      choose(preview.shape ? '3' : hold==='shape' ? '1' : '2')
     })
     this.current = {
       key: choose, abort, valid,
@@ -235,9 +243,10 @@ export class QuickShape {
         this.current = null
         if (preview) {
           const output = selected, finalShape = shape, samples = base
-          restore()
-          if (valid() && output && output !== pts) api.correct(output, repaint => {
+          reset()
+          if (valid() && output) api.correct(output, repaint => {
             if (!finalShape || !valid()) return
+            this.edited = false
             this.active = { shape: finalShape, perfect, layerId: ctx.layerId, samples, repaint, seq: doc.commitSeq }
             this.updatePill()
             this.overlay.redraw()
@@ -298,6 +307,7 @@ export class QuickShape {
   }
 
   /** Undo the shape stroke and re-stamp it with a new shape through the normal paint pipeline. */
+  private edited=false
   private restamp(shape: Shape): void {
     const a = this.active
     if (!a) return
@@ -306,8 +316,12 @@ export class QuickShape {
     if (a.seq !== doc.commitSeq || doc.activeId !== a.layerId) return this.finish()
     this.internal = true
     try {
-      doc.undo()
-      if (!a.repaint(shapeSamples(shape, a.samples))) return this.finish()
+      if(this.edited)doc.undo()
+      if (!a.repaint(shapeSamples(shape, a.samples))) {
+        if(this.edited)doc.redo()
+        return this.finish()
+      }
+      this.edited=true
       a.shape = shape
       a.seq = doc.commitSeq
     } finally {

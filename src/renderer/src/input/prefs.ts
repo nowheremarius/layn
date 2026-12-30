@@ -1,3 +1,4 @@
+import { defaults as strokeDefaults, sanitize as sanitizeStroke, type StrokePrefs } from './strokeProfiles'
 import { Emitter } from '../core/events'
 import { CurvePoint, LINEAR_CURVE, sanitizeCurve } from '../core/pressure'
 
@@ -33,6 +34,7 @@ export interface Prefs {
   /** draw the predicted stroke tip (getPredictedEvents) as a display-only overlay: hides ~1-2 frames of input latency */
   predictStroke: boolean
   /** global StreamLine override (0..1); null = use each brush's own */
+  stroke: StrokePrefs
   streamline: number | null
   mousePressure: 'constant' | 'velocity'
   /** pressure curve applied to finger strokes (the pen curve above is used for pen / mouse) */
@@ -108,6 +110,7 @@ export const defaultPrefs = (): Prefs => ({
   pressureSmoothing: 0,
   touchSmoothing: 0,
   predictStroke: true,
+  stroke: strokeDefaults(),
   streamline: null,
   mousePressure: 'constant',
   touchPressureCurve: LINEAR_CURVE.points.map((p) => [...p] as CurvePoint),
@@ -168,6 +171,9 @@ export class PrefStore {
     } catch {
       this.v = defaultPrefs()
     }
+    this.v.stroke = sanitizeStroke(this.v.stroke)
+    const s = this.v.streamline
+    this.v.streamline = typeof s === "number" && Number.isFinite(s) ? Math.max(0, Math.min(1,s)) : null
     this.v.pressureCurve = sanitizeCurve(this.v.pressureCurve).points
     this.v.touchPressureCurve = sanitizeCurve(this.v.touchPressureCurve).points
     if (!Array.isArray(this.v.quickMenus) || !this.v.quickMenus.length) this.v.quickMenus = defaultPrefs().quickMenus

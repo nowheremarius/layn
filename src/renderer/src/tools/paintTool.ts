@@ -1,3 +1,6 @@
+import { StrokeSession } from '../../../stroke-engine'
+import { prefs } from '../input/prefs'
+import { resolveStroke } from '../input/strokeProfiles'
 import { inverseCommand } from '../core/undo'
 import type { PipelineOptions } from '../core/pipeline'
 import { t } from '../i18n'
@@ -36,11 +39,15 @@ export class PaintTool implements Tool {
   private options!: PipelineOptions
   private defs!: (StrokeChannel | null)[]
   private correction?: { samples: Sample[]; done: Parameters<StrokeApi['correct']>[1] }
+  private session?: StrokeSession
   private api: StrokeApi = {
     layerId: '',
     mode: 'paint',
     replace: (samples, raw = true, preview = true) => this.replaceStroke(samples, raw, preview),
-    stabilized: samples => ({
+    stabilized: samples => this.session ? {
+      path: this.session.path(), amount:this.session.options.amount,
+      intensive:this.session.path(true)
+    } : ({
       path: stabilizedPath(samples, { ...this.options, raw: this.adapter?.bypassSmoothing }),
       amount: this.options.smoothing.amount
     }),
@@ -86,7 +93,10 @@ export class PaintTool implements Tool {
     this.tip = null
     this.correction = undefined
     this.prepareChannels()
-    this.makeChans(false)
+    const zoom = (host as unknown as {view?:{zoom:number}}).view?.zoom
+    this.session = this.mode !== 'smudge' && !this.adapter?.bypassSmoothing
+      ? new StrokeSession(resolveStroke(prefs.v.stroke,preset,this.options.smoothing,s.pointerType,zoom)) : undefined
+    this.makeChans(!!this.session)
     this.beginParams = { mode: this.mode, preset, color: state.rgb, opacity: clampBrushOpacity(preset, state.settings.opacity) * preset.opacity }
     engine.begin(layer, this.beginParams)
     brushUsed.emit('used', preset.id)
@@ -103,10 +113,23 @@ export class PaintTool implements Tool {
   end(host: ToolHost): void {
     if (!this.active) return
     const extra = this.adapter?.end?.(this.api) ?? []
-    for (const s of extra) this.feedThrough(s)
+    for (const s of extra) this.accept(s)
+    const session=this.session
+    if(session && !this.correction && session.live.length>1 && session.options.profile!=='Raw') {
+      try {
+        const final=session.finish()
+        if(final.some((p,i)=>p.x!==session.live[i].x || p.y!==session.live[i].y))
+          this.replaceStroke(final,true,false)
+      } catch (e) {
+        console.warn('Stroke correction failed',e)
+        this.replaceStroke(session.live,true,false)
+        host.notify(t('guides.quickshape.restored'))
+      }
+    }
+    this.session=undefined
     this.active = false
     this.tip = null
-    this.finishPipes()
+    if (!this.correction) this.finishPipes()
     const pushes = this.correction ? host.doc.history.pushes : null
     const res = host.engine.end()
     const original = pushes !== null && host.doc.history.pushes === pushes + 1 ? host.doc.history.top : null
@@ -144,7 +167,7 @@ export class PaintTool implements Tool {
           host.requestRender()
         }
       }
-      if (repaint(correction.samples)) correction.done(repaint)
+      correction.done(repaint)
     }
     host.requestRender()
   }
@@ -161,6 +184,8 @@ export class PaintTool implements Tool {
     if (!this.active) return
     this.active = false
     this.tip = null
+    this.session?.cancel()
+    this.session=undefined
     this.adapter?.cancel?.()
     this.adapter = null
     host.engine.cancel()
@@ -204,9 +229,14 @@ export class PaintTool implements Tool {
 
   private feed(s: Sample, host: ToolHost): void {
     this.host = host
-    if (!this.adapter) this.chans[0].pipe.push(s)
-    else for (const o of this.adapter.input(s, this.api)) this.feedThrough(o)
+    if (!this.adapter) this.accept(s)
+    else for (const o of this.adapter.input(s, this.api)) this.accept(o)
     host.requestRender()
+  }
+
+  private accept(s:Sample):void {
+    const next=this.session ? this.session.append(s) : s
+    if(next)this.feedThrough(next)
   }
 
   /** Feed one (already adapter-filtered) sample to every channel. */
@@ -220,8 +250,8 @@ export class PaintTool implements Tool {
     const engine = this.host.engine
     engine.cancel()
     engine.begin(this.layer, this.beginParams)
-    this.makeChans(raw)
-    for (const s of samples) this.feedThrough(s)
+    this.makeChans(raw || !!this.session)
+    for (const s of (!raw && this.session ? this.session.live : samples)) this.feedThrough(s)
     if (preview) this.finishPipes()
     this.host.requestRender()
   }
