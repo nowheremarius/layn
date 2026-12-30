@@ -1,3 +1,4 @@
+import type { DabEx } from '../core/dynamics'
 import { strokeTrace } from '../input/strokeTrace'
 import { StrokeSession } from '../../../stroke-engine'
 import { prefs } from '../input/prefs'
@@ -40,20 +41,26 @@ export class PaintTool implements Tool {
   private options!: PipelineOptions
   private defs!: (StrokeChannel | null)[]
   private correction?: { samples: Sample[]; done: Parameters<StrokeApi['correct']>[1] }
-  private stamps=0
+  private stamps = 0
   private session?: StrokeSession
   private api: StrokeApi = {
     layerId: '',
     mode: 'paint',
     replace: (samples, raw = true, preview = true) => this.replaceStroke(samples, raw, preview),
-    stabilized: samples => this.session ? {
-      path: this.session.path(), amount:this.session.options.amount,
-      intensive:this.session.path(true)
-    } : ({
-      path: stabilizedPath(samples, { ...this.options, raw: this.adapter?.bypassSmoothing }),
-      amount: this.options.smoothing.amount
-    }),
-    correct: (samples, done) => { this.correction = { samples, done } }
+    stabilized: (samples) =>
+      this.session
+        ? {
+            path: this.session.path(),
+            amount: this.session.options.amount,
+            intensive: this.session.path(true)
+          }
+        : {
+            path: stabilizedPath(samples, { ...this.options, raw: this.adapter?.bypassSmoothing }),
+            amount: this.options.smoothing.amount
+          },
+    correct: (samples, done) => {
+      this.correction = { samples, done }
+    }
   }
 
   constructor(
@@ -95,13 +102,22 @@ export class PaintTool implements Tool {
     this.tip = null
     this.correction = undefined
     this.prepareChannels()
-    const zoom = (host as unknown as {view?:{zoom:number}}).view?.zoom
-    const direct = this.mode==='paint' && (isBlendingMode(preset.render.mode)||preset.render.blendMode!=='normal'||preset.render.luminance)
-    this.session = !direct && this.mode !== 'smudge' && !this.adapter?.bypassSmoothing
-      ? new StrokeSession(resolveStroke(prefs.v.stroke,preset,this.options.smoothing,s.pointerType,zoom)) : undefined
-    this.stamps=0
+    const zoom = (host as unknown as { view?: { zoom: number } }).view?.zoom
+    const direct =
+      this.mode === 'paint' &&
+      (isBlendingMode(preset.render.mode) || preset.render.blendMode !== 'normal' || preset.render.luminance)
+    this.session =
+      !direct && this.mode !== 'smudge' && !this.adapter?.bypassSmoothing
+        ? new StrokeSession(resolveStroke(prefs.v.stroke, preset, this.options.smoothing, s.pointerType, zoom))
+        : undefined
+    this.stamps = 0
     this.makeChans(!!this.session)
-    this.beginParams = { mode: this.mode, preset, color: state.rgb, opacity: clampBrushOpacity(preset, state.settings.opacity) * preset.opacity }
+    this.beginParams = {
+      mode: this.mode,
+      preset,
+      color: state.rgb,
+      opacity: clampBrushOpacity(preset, state.settings.opacity) * preset.opacity
+    }
     engine.begin(layer, this.beginParams)
     brushUsed.emit('used', preset.id)
     this.active = true
@@ -111,48 +127,71 @@ export class PaintTool implements Tool {
 
   move(samples: Sample[], host: ToolHost): void {
     if (!this.active) return
-    for (const s of samples) this.feed(s, host)
+    this.batch(() => {
+      for (const s of samples) this.feed(s, host)
+    })
   }
 
   end(host: ToolHost): void {
     if (!this.active) return
     const extra = this.adapter?.end?.(this.api) ?? []
     for (const s of extra) this.accept(s)
-    const session=this.session
-    const start=strokeTrace.enabled?performance.now():0
-    if(session && !this.correction && session.live.length>1 && session.options.profile!=='Raw') {
+    const session = this.session
+    const start = strokeTrace.enabled ? performance.now() : 0
+    if (session && !this.correction && session.live.length > 1 && session.options.profile !== 'Raw') {
       try {
-        const final=session.finish()
-        if(final.some((p,i)=>p.x!==session.live[i].x || p.y!==session.live[i].y))
-          this.replaceStroke(final,true,false)
+        const final = session.finish()
+        if (final.some((p, i) => p.x !== session.live[i].x || p.y !== session.live[i].y))
+          this.replaceStroke(final, true, false)
       } catch (e) {
-        console.warn('Stroke correction failed',e)
-        this.replaceStroke(session.live,true,false)
+        console.warn('Stroke correction failed', e)
+        this.replaceStroke(session.live, true, false)
         host.notify(t('guides.quickshape.restored'))
       }
     }
-    this.session=undefined
+    this.session = undefined
     this.active = false
     this.tip = null
     if (!this.correction) this.finishPipes()
     const pushes = this.correction ? host.doc.history.pushes : null
     const res = host.engine.end()
-    if(session && strokeTrace.enabled && res)
-      strokeTrace.capture(session,this.correction?.samples??session.finish(),this.options.seed,this.preset!.id,performance.now()-start,this.stamps)
+    if (session && strokeTrace.enabled && res)
+      strokeTrace.capture(
+        session,
+        this.correction?.samples ?? session.finish(),
+        this.options.seed,
+        this.preset!.id,
+        performance.now() - start,
+        this.stamps
+      )
     const original = pushes !== null && host.doc.history.pushes === pushes + 1 ? host.doc.history.top : null
     if (res) {
       const type = res.mode === 'erase' ? 'erase' : res.mode === 'smudge' ? 'smudge' : 'stroke'
-      host.doc.emitCommit(type, res.layerId, res.rect, type === 'erase' ? 'Erase' : type === 'smudge' ? 'Smudge' : 'Brush stroke')
+      host.doc.emitCommit(
+        type,
+        res.layerId,
+        res.rect,
+        type === 'erase' ? 'Erase' : type === 'smudge' ? 'Smudge' : 'Brush stroke'
+      )
     }
     const correction = this.correction
     this.adapter = null
     this.correction = undefined
     if (res && original && correction) {
       const { doc, engine } = host
-      const layer = this.layer!, params = this.beginParams!, mask = layer.editingMask
+      const layer = this.layer!,
+        params = this.beginParams!,
+        mask = layer.editingMask
       const repaint = (samples: Sample[]): boolean => {
-        if (this.active || this.beginParams !== params || host.doc !== doc || doc.history.top !== original ||
-            doc.activeLayer !== layer || layer.editingMask !== mask) return false
+        if (
+          this.active ||
+          this.beginParams !== params ||
+          host.doc !== doc ||
+          doc.history.top !== original ||
+          doc.activeLayer !== layer ||
+          layer.editingMask !== mask
+        )
+          return false
         try {
           doc.transaction('QuickShape', 'stroke', layer.id, () => {
             original.undo()
@@ -192,7 +231,7 @@ export class PaintTool implements Tool {
     this.active = false
     this.tip = null
     this.session?.cancel()
-    this.session=undefined
+    this.session = undefined
     this.adapter?.cancel?.()
     this.adapter = null
     host.engine.cancel()
@@ -205,10 +244,36 @@ export class PaintTool implements Tool {
     const view = (this.host as unknown as { view?: { rot: number } }).view
     this.defs = this.adapter?.channels?.length ? this.adapter.channels : [null]
     this.options = {
-      preset, size: this.size, mode: this.mode, color: st.rgb, secondary: st.secondaryRgb ?? [1, 1, 1],
+      preset,
+      size: this.size,
+      mode: this.mode,
+      color: st.rgb,
+      secondary: st.secondaryRgb ?? [1, 1, 1],
       curve: makePressureCurve(st.pressureCurve),
-      smoothing: { amount: st.smoothingOverride ?? preset.streamline, mode: st.smoothing.mode, lazyRadius: st.smoothing.lazyRadius },
-      seed: (performance.now() * 1000) | 0, orientOffset: view?.rot ?? 0
+      smoothing: {
+        amount: st.smoothingOverride ?? preset.streamline,
+        mode: st.smoothing.mode,
+        lazyRadius: st.smoothing.lazyRadius
+      },
+      seed: (performance.now() * 1000) | 0,
+      orientOffset: view?.rot ?? 0
+    }
+  }
+
+  // A single GPU submission per output buffer and packet. Direct mixing reads
+  // the underlying pixels between dabs, so it always retains the original order.
+  private pending: DabEx[][] | null = null
+  private batch(draw: () => void): void {
+    if (!this.session || this.pending || (this.id !== 'brush' && this.id !== 'eraser')) return draw()
+    this.pending = [[], []]
+    try {
+      draw()
+      for (const target of [0, 1] as const) {
+        const dabs = this.pending[target]
+        if (dabs.length) this.host.engine.stamp(dabs, target)
+      }
+    } finally {
+      this.pending = null
     }
   }
 
@@ -222,15 +287,22 @@ export class PaintTool implements Tool {
             const d = dabs[dabs.length - 1]
             this.tip = { x: d.x, y: d.y }
           }
-          if(strokeTrace.enabled)this.stamps+=dabs.length
-          engine.stamp(dabs, target)
+          if (strokeTrace.enabled) this.stamps += dabs.length
+          if (!this.pending) engine.stamp(dabs, target)
+          else {
+            const buffer = this.pending[target]
+            for (const dab of dabs) {
+              buffer.push(dab)
+              if (buffer.length === 2048) {
+                engine.stamp(buffer, target)
+                buffer.length = 0
+              }
+            }
+          }
         },
         restart: () => {}
       }
-      const pipe = new StrokePipeline(
-        { ...this.options, seed: this.options.seed + i * 101, raw: bypass },
-        sink
-      )
+      const pipe = new StrokePipeline({ ...this.options, seed: this.options.seed + i * 101, raw: bypass }, sink)
       return { def, pipe }
     })
   }
@@ -242,9 +314,9 @@ export class PaintTool implements Tool {
     host.requestRender()
   }
 
-  private accept(s:Sample):void {
-    const next=this.session ? this.session.append(s) : s
-    if(next)this.feedThrough(next)
+  private accept(s: Sample): void {
+    const next = this.session ? this.session.append(s) : s
+    if (next) this.feedThrough(next)
   }
 
   /** Feed one (already adapter-filtered) sample to every channel. */
@@ -256,10 +328,15 @@ export class PaintTool implements Tool {
   private replaceStroke(samples: Sample[], raw: boolean, preview: boolean): void {
     if (!this.active || this.mode === 'smudge' || !this.layer || !this.beginParams) return
     const engine = this.host.engine
-    engine.cancel()
-    engine.begin(this.layer, this.beginParams)
+    if (this.session && (this.id === 'brush' || this.id === 'eraser')) engine.restart()
+    else {
+      engine.cancel()
+      engine.begin(this.layer, this.beginParams)
+    }
     this.makeChans(raw || !!this.session)
-    for (const s of (!raw && this.session ? this.session.live : samples)) this.feedThrough(s)
+    this.batch(() => {
+      for (const s of !raw && this.session ? this.session.live : samples) this.feedThrough(s)
+    })
     if (preview) this.finishPipes()
     this.host.requestRender()
   }
