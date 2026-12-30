@@ -22,6 +22,8 @@
     "models": "node scripts/models/fetch-bundled.mjs",
     "predist": "npm run models && node scripts/updates/build-helper.mjs",
     "dist": "npm run build && electron-builder --win",
+    "setup:preview": "node scripts/setup/build.mjs --preview",
+    "setup:build": "node scripts/setup/build.mjs",
     "prepare:update": "node scripts/updates/package.mjs"
   },
   "devDependencies": {
