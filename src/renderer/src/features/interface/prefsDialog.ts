@@ -1,3 +1,7 @@
+import { appearance } from '../../ui/panels'
+import { projectHold } from '../guides/quickshape'
+import { galleryRef } from '../color/galleryRef'
+import { PrefStore } from '../../input/prefs'
 import { strokeTrace } from '../../input/strokeTrace'
 import { getLang } from '../../i18n'
 import { profileControls, strokePad } from './strokeSettings'
@@ -112,13 +116,28 @@ const interfaceTab: Builder = (pane) => {
   pane.append(row(tk('interface.prefs.mouse_wheel_zooms'), tk('interface.prefs.off_wheel_pans_ctrl_wheel_always_zooms'), toggle(() => P.v.wheelZoom, set('wheelZoom'))))
   pane.append(row(tk('interface.prefs.hold_ctrl_to_show_shortcuts'), null, toggle(() => P.v.showShortcutsOnCtrlHold, set('showShortcutsOnCtrlHold'))))
   pane.append(h('h4', { text: tk('interface.prefs.accessibility') }))
+  const ru=getLang()==='ru'
+  const geometry=h('select')
+  for(const [id,n] of [['square',ru?'Квадрат':'Square'],['disc',ru?'Круг':'Disc'],['triangle',ru?'Треугольник':'Triangle']])geometry.add(new Option(n,id))
+  geometry.value=localStorage.getItem('layn.picker')||'square'
+  geometry.onchange=()=>{localStorage.setItem('layn.picker',geometry.value);window.dispatchEvent(new Event('layn-layout'))}
+  pane.append(row(ru?'Выбор цвета':'Colour picker',null,geometry))
+  const hue=h('input',{type:'color',value:localStorage.getItem('layn.accent')||'#91aede'})
+  hue.oninput=()=>{localStorage.setItem('layn.accent',hue.value);appearance()}
+  pane.append(row(ru?'Акцент':'Accent',null,h('div',{class:'panel-tools'},hue,h('button',{text:tk('interface.prefs.reset'),onclick:()=>{localStorage.removeItem('layn.accent');hue.value='#91aede';appearance()}}))),
+    row(ru?'Размер текста панелей':'Panel text size',null,slider(80,150,5,()=>Number(localStorage.getItem('layn.scale'))||100,v=>{localStorage.setItem('layn.scale',String(v));appearance()},v=>v+'%')),
+    row(ru?'Крупные кнопки для пера':'Large pen controls',null,toggle(()=>localStorage.getItem('layn.tablet')==='1',v=>{localStorage.setItem('layn.tablet',v?'1':'0');appearance()})))
   pane.append(row(tk('interface.prefs.high_contrast'), null, toggle(() => P.v.highContrast, set('highContrast'))))
   pane.append(row(tk('interface.prefs.larger_interface_text'), null, toggle(() => P.v.largeText, set('largeText'))))
   pane.append(row(tk('interface.prefs.reduce_motion'), tk('interface.prefs.disables_interface_animations'), toggle(() => P.v.reducedMotion, set('reducedMotion'))))
 }
 
 const pressureTab: Builder = (pane, app) => {
+  const ru=getLang()==='ru'
+  const hold=projectHold(app.doc)
   const useShared = profileControls(pane,app)
+  pane.append(row('QuickShape',ru?'Для текущего рисунка':'This document',toggle(()=>hold.enabled,on=>{hold.enabled=on;galleryRef.store?.touchDoc(app.doc)})),
+    row(ru?'Задержка':'Hold delay',null,slider(150,1500,10,()=>hold.holdMs,n=>{hold.holdMs=n;galleryRef.store?.touchDoc(app.doc)},n=>n+(ru?' мс':' ms'))))
   let amount = P.v.streamline ?? app.state.preset.streamline
   const control = slider(0, 1, 0.01, () => amount, v => {
     useShared()
@@ -139,6 +158,18 @@ const pressureTab: Builder = (pane, app) => {
     row(tk('interface.prefs.global_streamline'), tk('interface.prefs.override_every_brush_s_own_streamline'), global),
     row(tk('interface.prefs.streamline_amount'), null, control)
   )
+  const cfg=P.v.stroke
+  const advanced=h('details',{},h('summary',{text:ru?'Этапы сглаживания':'Smoothing stages'}))
+  const final=slider(0,1,.01,()=>cfg.finalAmount??amount,n=>{cfg.finalAmount=n;P.touch('stroke')},n=>Math.round(n*100)+'%')
+  final.hidden=cfg.finalAmount===undefined
+  final.style.display=final.hidden?'none':''
+  advanced.append(row(ru?'Во время рисования':'While drawing',null,toggle(()=>cfg.liveEnabled!==false,v=>{cfg.liveEnabled=v;P.touch('stroke')})),
+    row(ru?'После отпускания по StreamLine':'Match StreamLine on release',ru?'Отключите для отдельной настройки. 0% выключает финальную коррекцию.':'Turn off to adjust separately. Set 0% to disable the final pass.',toggle(()=>cfg.finalAmount===undefined,v=>{
+      cfg.finalAmount=v?undefined:amount;final.hidden=v;final.style.display=v?'none':''
+      if(!v){final.querySelector('input')!.value=String(amount);final.lastElementChild!.textContent=Math.round(amount*100)+'%'}
+      P.touch('stroke')
+    })),final)
+  pane.append(advanced)
   const curveObj = { get points() { return P.v.pressureCurve } }
   let ed: ReturnType<typeof createCurveEditor>
   const apply = (): void => {
@@ -184,7 +215,13 @@ const pressureTab: Builder = (pane, app) => {
     app.input.calibrator.enabled = v
   })))
   pane.append(row(tk('interface.prefs.reset_pressure_curve'), null, h('button', { class: 'btn', text: tk('interface.prefs.reset'), onclick: () => { P.v.pressureCurve = defaultPrefs().pressureCurve; apply(); ed.redraw() } })))
-  return pad.dispose
+  const side=pad.el.parentElement!
+  side.className='lab-side'
+  pane.after(side)
+  const lock=()=>{control.querySelector('input')!.disabled=P.v.stroke.devices||P.v.streamline===null}
+  lock()
+  const off=P.events.on('change',lock)
+  return ()=>{off();side.remove();pad.dispose()}
 }
 
 const GESTURE_ROWS: [keyof Prefs['gestures'], I18nRef][] = [
@@ -395,7 +432,50 @@ const diagTab: Builder = (pane, app, rerender) => {
 
 import { tileMemory } from '../../doc/tileMemory'
 
+const storageTab:Builder=(pane,app)=>{
+  const ru=getLang()==='ru'
+  let ms=Number(localStorage.getItem('layn.autosave'))||1800
+  pane.append(row(ru?'Автосохранение':'Autosave',ru?'Пауза после изменения работы. Для новых документов и аварийного журнала действует отдельный интервал.':'Delay after editing. New documents and recovery journals have independent timers.',
+    slider(600,10000,100,()=>ms,n=>{ms=n;galleryRef.store?.setAutosaveDelay(n)},n=>(n/1000).toFixed(1)+(ru?' с':' s'))))
+  const save=h('button',{class:'btn',text:ru?'Сохранить версию':'Save version',onclick:async()=>{
+    const doc=app.doc,store=galleryRef.store
+    if(!store||app.input.drawing)return
+    save.disabled=true
+    try{
+      await store.flush()
+      const id=store.idOf(doc)
+      if(!id)throw Error()
+      await store.snapshot(id)
+      app.notify(ru?'Версия в галерее':'Version saved in Gallery')
+    }catch{app.notify(ru?'Сначала сохраните работу':'Save the document first')}
+    finally{save.disabled=false}
+  }})
+  pane.append(row(ru?'Версии':'Versions',ru?'Создаёт отдельную редактируемую копию в галерее.':'Create an independent editable copy in Gallery.',save))
+}
 const advancedTab: Builder = (pane, app, rerender) => {
+  const extraKeys=['layn.autosave','layn.picker','layn.scale','layn.accent','layn.tablet','layn.panels.v1','layn.panels.v1.custom','layn.no-rgb','layn.thumb','layn.grid','layn.brushZoom','layn.cards','layn.card']
+  const ru=getLang()==='ru',filters=[{name:'JSON',extensions:['json']}]
+  pane.append(h('div',{class:'panel-tools'},
+    h('button',{text:ru?'Экспорт настроек':'Export preferences',onclick:()=>void window.brushwork?.saveFile({defaultName:'Layn-settings.json',filters,data:new TextEncoder().encode(JSON.stringify({layn:1,prefs:P.v,layout:Object.fromEntries(extraKeys.map(k=>[k,localStorage.getItem(k)]))}))})}),
+    h('button',{text:ru?'Импорт настроек':'Import preferences',onclick:async()=>{
+      const file=await window.brushwork?.openFile({filters})
+      if(!file)return
+      try{
+        const data=JSON.parse(new TextDecoder().decode(file.data))
+        if(data?.layn!==1||!data.prefs||typeof data.prefs.theme!=='string'||!Array.isArray(data.prefs.pressureCurve))throw Error()
+        if(!['light','dark'].includes(data.prefs.theme)||!['ru','en','auto'].includes(data.prefs.language)||!data.prefs.shortcuts||!data.prefs.pen||!data.prefs.mouse||!data.prefs.gestures||!Array.isArray(data.prefs.quickMenus))throw Error()
+        for(const x of Object.values(data.prefs.shortcuts))if(!Array.isArray(x)||x.some(v=>typeof v!=='string'))throw Error()
+        const restored=new PrefStore({getItem:()=>JSON.stringify(data.prefs),setItem:()=>{}})
+        if(!confirm(ru?'Заменить текущие настройки и сочетания клавиш?':'Replace preferences and shortcuts?'))return
+        if(data.layout)for(const key of extraKeys){
+          const value=data.layout[key]
+          if(value===null)localStorage.removeItem(key)
+          else if(typeof value==='string'&&value.length<2048)localStorage.setItem(key,value)
+        }
+        appearance();window.dispatchEvent(new Event('layn-layout'))
+        P.v=restored.v;P.touch();syncShortcutOverrides();rerender()
+      }catch{app.notify(ru?'Неверный файл настроек':'Invalid preferences file')}
+    }})))
   pane.append(h('h4', { text: tk('interface.prefs.brush_cache') }))
   pane.append(row(tk('interface.prefs.brush_preview_cache'), tk('interface.prefs.rendered_stroke_previews_used_in_the_b'), h('button', { class: 'btn', text: tk('interface.prefs.clear_cache'), onclick: () => { clearThumbnails(); app.notify(t('interface.prefs.cache_cleared')) } })))
   pane.append(h('h4', { text: tk('interface.prefs.rendering') }))
@@ -443,13 +523,14 @@ const TABS: [string, I18nRef, Builder][] = [
   ['shortcuts', tk('interface.prefs.tab.shortcuts'), shortcutsTab],
   ['quickmenu', tk('interface.prefs.tab.quickmenu'), quickMenuTab],
   ['diagnostics', tk('interface.prefs.tab.diagnostics'), diagTab],
-  ['advanced', tk('interface.prefs.tab.advanced'), advancedTab]
+  ['advanced', tk('interface.prefs.tab.advanced'), advancedTab],
+  ['storage',tk('ui.menu.save'),storageTab]
 ]
 
 let openBack: HTMLElement | null = null
 
 export function openPrefs(app: App, tab = 'interface'): void {
-  openBack?.remove()
+  openBack?.dispatchEvent(new Event('layn-close'))
   let cleanup: (() => void) | void
   let current = tab
   const pane = h('div', { class: 'prefs-pane' })
@@ -461,14 +542,14 @@ export function openPrefs(app: App, tab = 'interface'): void {
     window.removeEventListener('keydown', esc, true)
     offLang()
   }
-  const offLang = onLangChange(() => show(current)) // pane content built with plain t() calls: rebuild in the new language
+  const offLang = onLangChange(() => {show(current);search.placeholder=getLang()==='ru'?'Найти настройку':'Find setting';storageName()}) // pane content built with plain t() calls: rebuild in the new language
   const esc = (e: KeyboardEvent): void => {
     if (e.key === 'Escape' && !document.querySelector('.keycapture')) close()
   }
   const show = (id: string): void => {
     cleanup?.()
     current = id
-    pane.replaceChildren()
+    pane.replaceChildren();pane.scrollTop=0
     cleanup = TABS.find((t) => t[0] === id)![2](pane, app, () => show(current))
     tabsEl.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.id === id))
   }
@@ -477,16 +558,33 @@ export function openPrefs(app: App, tab = 'interface'): void {
     b.dataset.id = id
     tabsEl.append(b)
   }
+  const storageName=()=>{tabsEl.lastElementChild!.textContent=getLang()==='ru'?'Сохранение':'Saving'}
+  storageName()
+  const search=h('input',{type:'search',class:'pref-search',placeholder:getLang()==='ru'?'Найти настройку':'Find setting'})
+  const terms=['тема язык цвет интерфейс масштаб курсор theme language colour accent size','нажим сглаживание перо задержка streamline quickshape pressure pen brush','касания жесты gestures touch','мышь кнопки перо mouse pen buttons','клавиатура сочетания shortcuts keys','quickmenu меню','планшет диагностика запись tablet diagnostics trace','экспорт импорт память кеш сброс настройки export import memory cache reset','версии сохранение версии автосохранение резервная копия backup save versions autosave']
+  search.oninput=()=>{
+    const q=search.value.trim().toLowerCase()
+    const buttons=[...tabsEl.querySelectorAll('button')]
+    buttons.forEach((b,i)=>b.hidden=!(b.textContent+' '+terms[i]).toLowerCase().includes(q))
+    const empty=!buttons.some(b=>!b.hidden)
+    search.setCustomValidity(empty?(getLang()==='ru'?'Нет совпадений':'No matches'):'')
+    if(empty)buttons.forEach(b=>b.hidden=false)
+    if(q&&!empty&&buttons.some(b=>!b.hidden)&&!buttons.some(b=>!b.hidden&&b.classList.contains('sel')))buttons.find(b=>!b.hidden)!.click()
+    pane.querySelectorAll('.matched').forEach(n=>n.classList.remove('matched'))
+    if(q)for(const n of pane.querySelectorAll('.prow,h4'))if(n.textContent?.toLowerCase().includes(q))n.classList.add('matched')
+    pane.querySelector('.matched')?.scrollIntoView({block:'center'})
+  }
   const modal = h(
     'div',
     { class: 'modal prefs' },
-    h('div', { class: 'prefs-head' }, h('h3', { text: tk('interface.prefs.title') }), h('button', { class: 'btn', text: tk('interface.prefs.done'), onclick: close })),
+    h('div', { class: 'prefs-head' }, h('h3', { text: tk('interface.prefs.title') }), search, h('button', { class: 'btn', text: tk('interface.prefs.done'), onclick: close })),
     h('div', { class: 'prefs-main' }, tabsEl, pane)
   )
   const back = h('div', { class: 'modal-back' }, modal)
   back.addEventListener('pointerdown', (e) => e.target === back && close())
   document.body.append(back)
   openBack = back
+  back.addEventListener('layn-close',close,{once:true})
   window.addEventListener('keydown', esc, true)
   show(current)
 }

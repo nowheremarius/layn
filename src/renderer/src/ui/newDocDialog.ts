@@ -105,6 +105,17 @@ export function showNewDocumentDialog(app: App, root: HTMLElement): void {
   const frameSel = h('select', {}, h('option', { value: '', text: tk('frame.preset.none') }), ...FRAME_PRESETS.map((p) => h('option', { value: p.id, text: tk('frame.preset.' + p.id) })))
   const infiniteHint = h('div', { class: 'bw-hint', text: tk('ui.newdoc.infiniteHint') })
   const info = h('div', { class: 'bw-hint' })
+  const ru=getLang()==='ru'
+  const preview=h('div',{class:'canvas-preview'})
+  let ratio=1
+  const lock=h('input',{type:'checkbox',onchange:()=>{ratio=(+wIn.value||1)/(+hIn.value||1)}})
+  const swap=h('button',{text:'⇄',title:ru?'Поменять ширину и высоту':'Swap width and height',onclick:()=>{
+    const x=wIn.value;wIn.value=hIn.value;hIn.value=x;ratio=1/ratio;refreshInfo()
+  }})
+  const kind=h('select')
+  for(const name of (ru?['Все форматы','Недавние','Избранные','Экран','Печать','Соцсети','Тату','Свои']:['All presets','Recent','Favourites','Screen','Print','Social','Tattoo','Custom']))kind.add(new Option(name))
+  kind.onchange=()=>drawPresets()
+  const formats=[...PRESETS,{id:'story',label:ru?'История':'Story',w:1080,h:1920,dpi:96},{id:'post',label:ru?'Публикация':'Post',w:1080,h:1350,dpi:96},{id:'tattoo',label:ru?'Тату 10 × 15 см':'Tattoo 10 × 15 cm',w:1181,h:1772,dpi:300}]
   const presetBox = h('div', { class: 'presets' })
   const close = (): void => back.remove()
 
@@ -114,6 +125,7 @@ export function showNewDocumentDialog(app: App, root: HTMLElement): void {
   }
   const refreshInfo = (): void => {
     for (const el of [wIn, hIn, unitSel, dpiIn]) (el as HTMLInputElement).disabled = infiniteChk.checked
+    preview.hidden=lock.disabled=swap.disabled=infiniteChk.checked
     presetBox.style.opacity = infiniteChk.checked ? '0.4' : ''
     infiniteHint.style.display = infiniteChk.checked ? '' : 'none'
     if (infiniteChk.checked) {
@@ -124,9 +136,17 @@ export function showNewDocumentDialog(app: App, root: HTMLElement): void {
     const s = pxSize()
     const ok = s.w >= 16 && s.h >= 16 && s.w <= app.gpu.maxTexture && s.h <= app.gpu.maxTexture
     info.textContent = ok ? t('ui.newdoc.info', { w: s.w, h: s.h, layers: maxLayers(s.w, s.h), mp: ((s.w * s.h) / 1e6).toFixed(1) }) : t('ui.newdoc.sizeRange', { max: app.gpu.maxTexture })
+    const dpi=Math.max(1,+dpiIn.value||132)
+    if(ok){
+      info.textContent+=' · '+(s.w*2.54/dpi).toFixed(1)+' × '+(s.h*2.54/dpi).toFixed(1)+(ru?' см':' cm')+' · ≈ '+(s.w*s.h*(s.w*s.h<=6000000?8:4)/1048576).toFixed(1)+(ru?' МиБ/слой':' MiB/layer')
+      preview.style.width=Math.max(2,Math.min(62,46*s.w/s.h))+'px'
+      preview.style.height=Math.max(2,Math.min(46,62*s.h/s.w))+'px'
+      preview.style.background=transparent.checked?'':bg.value
+    }
     info.style.color = ok ? '' : '#ff6b62'
   }
   const setPx = (w: number, hh: number, dpi: number): void => {
+    ratio=w/hh
     dpiIn.value = String(dpi)
     const dec = unit === 'px' ? 0 : 2
     wIn.value = String(+fromPx(w, unit, dpi).toFixed(dec))
@@ -138,17 +158,23 @@ export function showNewDocumentDialog(app: App, root: HTMLElement): void {
     unit = unitSel.value as Unit
     setPx(s.w, s.h, Number(dpiIn.value) || 132)
   })
+  wIn.oninput=()=>{if(lock.checked&&+wIn.value>0)hIn.value=String(+(+wIn.value/ratio).toFixed(unit==='px'?0:2))}
+  hIn.oninput=()=>{if(lock.checked&&+hIn.value>0)wIn.value=String(+(+hIn.value*ratio).toFixed(unit==='px'?0:2))}
+  bg.oninput=transparent.onchange=refreshInfo
   for (const el of [wIn, hIn, dpiIn]) el.addEventListener('input', refreshInfo)
   infiniteChk.addEventListener('change', refreshInfo)
 
   const drawPresets = (): void => {
     presetBox.replaceChildren(
-      ...[...PRESETS, ...custom].map((p) => {
+      ...[...formats, ...custom].filter(p=>{
+        const type=kind.selectedIndex
+        return !type||type===1&&localStorage.getItem('layn.recent.'+p.id)||type===2&&localStorage.getItem('layn.fav.'+p.id)||type===3&&['hd','screen','square','4k'].includes(p.id)||type===4&&['a4','4x6'].includes(p.id)||type===5&&['story','post'].includes(p.id)||type===6&&p.id==='tattoo'||type===7&&'custom' in p
+      }).map((p:CanvasPreset) => {
         const b = h('button', {
           class: 'preset',
           title: p.custom ? t('ui.newdoc.presetDelete') : '',
           text: `${resolveText(p.label)} (${p.w}${getLang() === 'ru' ? '×' : 'x'}${p.h})`,
-          onclick: () => setPx(p.w, p.h, p.dpi)
+          onclick: () => {localStorage.setItem('layn.recent.'+p.id,'1');infiniteChk.checked=false;setPx(p.w, p.h, p.dpi)}
         })
         if (p.custom)
           b.addEventListener('contextmenu', (e) => {
@@ -157,7 +183,11 @@ export function showNewDocumentDialog(app: App, root: HTMLElement): void {
             saveCustom(custom)
             drawPresets()
           })
-        return b
+        const key='layn.fav.'+p.id
+        return h('div',{class:'format-tile'},b,h('button',{title:ru?'Избранное':'Favourite',text:localStorage.getItem(key)?'★':'☆',onclick:()=>{
+          if(localStorage.getItem(key))localStorage.removeItem(key);else localStorage.setItem(key,'1')
+          drawPresets()
+        }}))
       })
     )
   }
@@ -205,6 +235,7 @@ export function showNewDocumentDialog(app: App, root: HTMLElement): void {
       nameIn,
       h('label', { class: 'chk' }, infiniteChk, tk('ui.newdoc.infinite')),
       infiniteHint,
+      h('div',{class:'panel-tools format-tools'},kind,swap,h('label',{},lock,ru?' Пропорции':' Lock ratio'),preview),
       presetBox,
       h('div', { class: 'row' }, h('span', { class: 'lbl', text: tk('ui.newdoc.width') }), wIn, h('span', { class: 'lbl', text: tk('ui.newdoc.height') }), hIn),
       h('div', { class: 'row' }, h('span', { class: 'lbl', text: tk('ui.newdoc.units') }), unitSel, h('span', { class: 'lbl', text: tk('ui.newdoc.dpi') }), dpiIn),

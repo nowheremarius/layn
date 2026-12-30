@@ -16,7 +16,7 @@ import { StrokePipeline, PaintMode } from '../../core/pipeline'
 import type { Sample } from '../../core/types'
 import { brushName, getBrushPreset, setName } from '../../brush/presets'
 import { BrushTexture, getTextureDef, listTextures } from '../../brush/textures'
-import { has, I18nText, resolveText, t, tk } from '../../i18n'
+import { getLang,has, I18nText, resolveText, t, tk } from '../../i18n'
 
 /** Built-in grain/tip textures are translated by id (brushes.texture.<id>); user textures keep their name. */
 const texName = (x: { id: string; name?: string }): string | undefined => (has('brushes.texture.' + x.id) ? t('brushes.texture.' + x.id) : x.name)
@@ -692,7 +692,25 @@ export function openBrushStudio(app: App, source: BrushPreset, opts: StudioOptio
   injectCss()
   openWin?.remove()
   const initial = cloneBrush(source)
+  const ru=getLang()==='ru'
+  let basic=localStorage.getItem('layn.studio')!=='advanced'
   let working = cloneBrush(source)
+  const past:BrushPreset[]=[],future:BrushPreset[]=[]
+  let snapshot=cloneBrush(working)
+  const record=()=>{
+    if(JSON.stringify(snapshot)===JSON.stringify(working))return
+    past.push(snapshot)
+    if(past.length>32)past.shift()
+    future.length=0
+    snapshot=cloneBrush(working)
+  }
+  const step=(reverse:boolean)=>{
+    record()
+    const target=(reverse?past:future).pop()
+    if(!target)return
+    ;(reverse?future:past).push(snapshot)
+    working=cloneBrush(target);snapshot=cloneBrush(working);editSecondary=false;rebuildAll();schedule()
+  }
   if (!working.about.created) working.about.created = new Date().toISOString().slice(0, 10)
   let editSecondary = false
   const state: StudioState = {
@@ -720,6 +738,11 @@ export function openBrushStudio(app: App, source: BrushPreset, opts: StudioOptio
 
   const root = h('div', { class: 'bs-root' })
   openWin = root
+  root.addEventListener('change',record)
+  root.addEventListener('click',()=>queueMicrotask(record))
+  root.addEventListener('keydown',e=>{
+    if(e.ctrlKey&&e.code==='KeyZ'&&!(e.target instanceof HTMLInputElement)){e.preventDefault();e.stopPropagation();step(!e.shiftKey)}
+  })
   const nameInput = h('input', { class: 'bs-name', type: 'text', value: brushName(working) })
   nameInput.addEventListener('input', () => (working.name = nameInput.value))
   const title = h('h3', { text: opts.isNew ? tk('brushes.studio.newBrush') : tk('brushes.studio.brushStudio') })
@@ -885,14 +908,24 @@ export function openBrushStudio(app: App, source: BrushPreset, opts: StudioOptio
 
   // ---------------- navigation + detail
   const badgeEls = new Map<string, HTMLElement>()
+  const find=h('input',{type:'search',class:'pref-search',placeholder:ru?'Найти параметр':'Find setting',style:'width:100%;margin-bottom:6px'})
+  const simple=h('button',{text:ru?'Основные':'Basics',onclick:()=>{basic=true;buildNav();buildDetail()}})
+  find.oninput=()=>{
+    const needle=find.value.trim().toLowerCase()
+    for(const control of detail.querySelectorAll<HTMLElement>('.bs-ctl'))control.style.display=control.textContent?.toLowerCase().includes(needle)?'':'none'
+    for(const b of nav.querySelectorAll<HTMLElement>('button'))b.hidden=!!needle&&!b.textContent?.toLowerCase().includes(needle)&&!b.classList.contains('sel')
+  }
   const buildNav = (): void => {
-    nav.replaceChildren()
+    find.value=''
+    localStorage.setItem('layn.studio',basic?'basic':'advanced')
+    simple.classList.toggle('sel',basic)
+    nav.replaceChildren(find,simple)
     badgeEls.clear()
     for (const s of SECTIONS) {
       if (editSecondary && s.primaryOnly) continue
       const badge = h('span', { class: 'bs-badge', style: 'display:none' })
       badgeEls.set(s.id, badge)
-      nav.append(h('button', { class: (sel === s.id ? 'sel ' : '') + (s.na ? 'na' : ''), onclick: () => ((sel = s.id), buildNav(), buildDetail(), updateBadges()) }, h('span', { text: s.title }), badge))
+      nav.append(h('button', { class: (!basic&&sel === s.id ? 'sel ' : '') + (s.na ? 'na' : ''), onclick: () => ((basic=false),(sel = s.id), buildNav(), buildDetail(), updateBadges()) }, h('span', { text: s.title }), badge))
     }
   }
   const updateBadges = (): void => {
@@ -912,6 +945,20 @@ export function openBrushStudio(app: App, source: BrushPreset, opts: StudioOptio
       detail.append(
         h('div', { class: 'bs-banner' }, h('span', { text: t('brushes.studio.editingSecondary', { name: working.dual.brush ? brushName(working.dual.brush) : '' }) }), h('button', { class: 'bs-btn sm', text: tk('brushes.studio.backToPrimaryBrush'), onclick: () => ((ctx.editSecondary = false), void 0) }))
       )
+    }
+    if(basic){
+      head(detail,ru?'Основные':'Basics')
+      slider(ctx,detail,tk('brushes.studio.defaultSize'),'defaultSize',1,600,'px',{log:true})
+      slider(ctx,detail,ru?'Макс. непрозрачность':'Maximum opacity','props.maxOpacity',0,1)
+      slider(ctx,detail,tk('brushes.studio.hardnessRoundTip'),'hardness',0,1)
+      slider(ctx,detail,tk('brushes.studio.spacing'),'spacing',.01,3,'pct',{log:true})
+      slider(ctx,detail,'StreamLine','streamline',0,1)
+      slider(ctx,detail,tk('brushes.studio.pressureSize'),'dynamics.pressureSize',0,1)
+      for(const id of ['taper','grain']){
+        const section=SECTIONS.find(s=>s.id===id)!
+        detail.append(h('button',{class:'bs-btn',text:section.title,onclick:()=>{basic=false;sel=id;rebuildAll()}}))
+      }
+      return
     }
     const s = SECTIONS.find((x) => x.id === sel) ?? SECTIONS[0]
     detail.append(h('h3', { text: s.title, style: 'margin:6px 0' }))
@@ -941,6 +988,22 @@ export function openBrushStudio(app: App, source: BrushPreset, opts: StudioOptio
     root.remove()
     if (openWin === root) openWin = null
   }
+  const tools=h('div',{class:'panel-tools studio-actions'})
+  const compare=h('button',{text:ru?'Оригинал':'Original'})
+  compare.onpointerdown=e=>{compare.setPointerCapture(e.pointerId);renderPreview(stripCtx,initial,{stamp:initial.props.usePreviewStamp});const g=strip.getContext('2d')!;g.clearRect(0,0,PW,84);g.drawImage(toCanvas(stripCtx.readLayer(),PW,84),0,0)}
+  compare.onlostpointercapture=()=>schedule()
+  const background=h('input',{type:'color',value:'#f6f4f0',title:ru?'Фон':'Background',style:'width:34px;flex:none'})
+  background.oninput=()=>pad.style.background=background.value
+  tools.append(h('button',{icon:'undo',title:ru?'Отменить':'Undo',onclick:()=>step(true)}),
+    h('button',{icon:'redo',title:ru?'Повторить':'Redo',onclick:()=>step(false)}),compare,background,
+    h('button',{text:ru?'Копия':'Save copy',onclick:()=>{
+      const out=normalizeBrush(cloneBrush(working))
+      out.id='b-'+crypto.randomUUID()
+      out.name=brushName(working)+(ru?' (копия)':' (copy)')
+      library.addBrush(out,library.setsContaining(source.id)[0]?.id??library.sets[0].id,0)
+      app.notify(out.name)
+    }}),h('button',{text:'⛶',title:ru?'Увеличить':'Expand',onclick:()=>padCol.classList.toggle('wide')}))
+  padCol.prepend(tools)
   cancel.addEventListener('click', close)
   done.addEventListener('click', () => {
     const out = normalizeBrush(working)

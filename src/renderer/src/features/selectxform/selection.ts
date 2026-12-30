@@ -383,7 +383,7 @@ export class SelectionService {
     }
     // region that may differ from base: everything for replace, else previous + new patch rects
     let region: Rect | null = unionRect(prevRect, patch?.rect ?? null)
-    if (mode === 'replace') region = unionRect(region, base?.rect ?? null)
+    if (mode === 'replace'||mode==='intersect') region = unionRect(region, base?.rect ?? null)
     if (!region) return prevRect
     const g = this.grant(region)
     if (!g) return prevRect
@@ -393,9 +393,11 @@ export class SelectionService {
     for (let y = region.y; y < region.y + region.h; y++) {
       const o = (y - wn.y) * wn.w + (region.x - wn.x)
       d.fill(0, o, o + region.w)
+      if(mode==='intersect'&&(!patch||y<patch.rect.y||y>=patch.rect.y+patch.rect.h))continue
       if (base && mode !== 'replace' && y >= base.rect.y && y < base.rect.y + base.rect.h) {
-        const x0 = Math.max(region.x, base.rect.x)
-        const x1 = Math.min(region.x + region.w, base.rect.x + base.rect.w)
+        const bound=mode==='intersect'&&patch?patch.rect:region
+        const x0 = Math.max(region.x, base.rect.x,bound.x)
+        const x1 = Math.min(region.x + region.w, base.rect.x + base.rect.w,bound.x+bound.w)
         if (x1 > x0) {
           const so = (y - base.rect.y) * base.rect.w + (x0 - base.rect.x)
           d.set(base.data.subarray(so, so + (x1 - x0)), (y - wn.y) * wn.w + (x0 - wn.x))

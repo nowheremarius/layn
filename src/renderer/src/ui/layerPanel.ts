@@ -1,3 +1,4 @@
+import {galleryRef} from '../features/color/galleryRef'
 import { BLEND_GROUPS, BlendMode } from '../core/blend'
 import { blendGroupLabel, blendLabel } from './blendLabels'
 import { rgbToHex, hexToRgb } from '../app/state'
@@ -8,7 +9,7 @@ import { Thumbs } from '../features/layers/thumbs'
 import { classifyTwoFinger, isPinchTogether } from '../features/layers/rowGestures'
 import { h, icon } from './dom'
 import type { UIContext } from './registry'
-import { t, tk } from '../i18n'
+import { t, tk, getLang } from '../i18n'
 import { ensureLangStyles, langSwitcher, openLanguagesDialog, openNewLanguageLayerDialog } from '../features/langvariants/ui'
 import { filledLangs } from '../features/langvariants/ops'
 import { copyCell } from '../features/langvariants/ops'
@@ -73,6 +74,33 @@ export function renderLayerPanel(body: HTMLElement, ctx: UIContext): () => void 
   const root = h('div')
   body.append(root)
 
+  const tr=(a:string,b:string)=>getLang()==='ru'?a:b
+  let search='',filters=false,kind=0
+  const marks={
+    key:(id:string)=>'layn.layer.'+(galleryRef.store?.idOf(doc)??'temp')+'.'+id,
+    has:(id:string)=>!!localStorage.getItem(marks.key(id)),
+    set:(id:string,value:string)=>localStorage.setItem(marks.key(id),value),
+    get:(id:string)=>localStorage.getItem(marks.key(id)),
+    delete:(id:string)=>localStorage.removeItem(marks.key(id))
+  }
+  const filter=h('input',{type:'search',placeholder:tr('Найти слой','Find layer')})
+  const size=h('input',{type:'range',min:24,max:64,value:Number(localStorage.getItem('layn.thumb'))||36,title:tr('Размер миниатюр','Thumbnail size')})
+  const resize=()=>root.style.setProperty('--thumb',size.value+'px')
+  resize()
+  size.oninput=()=>{resize();localStorage.setItem('layn.thumb',size.value)}
+  const mode=h('select')
+  for(const title of [tr('Все','All'),tr('Видимые','Visible'),tr('Группы','Groups'),tr('С меткой','Tagged')])mode.add(new Option(title))
+  const tag=h('input',{type:'color',title:tr('Метка текущего слоя','Tag active layer'),value:'#91aede'})
+  tag.onchange=()=>{marks.set(doc.activeId,tag.value);schedule()}
+  const applyFilter=()=>{
+    search=filter.value.toLowerCase().trim();kind=mode.selectedIndex
+    for(const item of root.querySelectorAll<HTMLElement>('.layer-row')){
+      const l=doc.getLayer(item.dataset.id!)
+      item.hidden=filters&&!!l&&(!l.name.toLowerCase().includes(search)||kind===1&&!l.visible||kind===2&&!l.isGroup||kind===3&&!marks.has(l.id))
+    }
+  }
+  mode.onchange=filter.oninput=applyFilter
+  root.addEventListener('layn-redraw',()=>schedule())
   let gestureActive = false
   // touch pinch of two fingers on two different rows = merge those layers
   let pinch: { ids: [string, string]; pids: [number, number]; pos: Record<number, { y: number }>; d0: number; done: boolean } | null = null
@@ -139,13 +167,17 @@ export function renderLayerPanel(body: HTMLElement, ctx: UIContext): () => void 
       'div',
       { class: 'lp-top' },
       btn(icon('plus', 16), t('layers.panel.newLayer'), act.newLayer),
-      btn(t('layers.panel.groupBtn'), t('layers.panel.group'), act.newGroup),
-      btn(t('layers.panel.mergeBtn'), t('layers.panel.merge'), act.mergeSmart),
-      btn(t('layers.panel.flattenBtn'), t('layers.panel.flatten'), act.flatten),
-      btn(t('langs.panel.newBtn'), t('langs.panel.newTip'), () => openNewLanguageLayerDialog(app, ctx.toast)),
+      btn(icon('ungroup',16),t('layers.panel.group'),act.newGroup),
+      btn(icon('frame',16),t('layers.options.addMask'),()=>act.addMask('white')),
+      btn(icon('copy',16),t('core.common.duplicate'),()=>act.duplicate(doc.activeId)),
+      btn(icon('more',16),tr('Поиск и параметры','Search and options'),()=>{filters=!filters;build();if(filters)filter.focus()}),
+      btn(icon('trash',16),t('core.common.delete'),()=>act.remove()),
       h('span', { class: 'grow', text: t('layers.panel.layerCount', { n: doc.paintLayerCount, max: doc.maxLayers }) })
     )
     root.append(top)
+    if(filters)root.append(h('div',{class:'panel-tools layer-tools'},filter,mode,size,tag,
+      btn('×',tr('Убрать метку','Remove tag'),()=>{marks.delete(doc.activeId);schedule()}),
+      btn(t('langs.panel.newBtn'),t('langs.panel.newTip'),()=>openNewLanguageLayerDialog(app,ctx.toast))))
     if (doc.hasLangLayers) {
       ensureLangStyles()
       const more = btn('\u22ef', t('langs.switcher.more'), () => go({ kind: 'langs' }))
@@ -157,7 +189,7 @@ export function renderLayerPanel(body: HTMLElement, ctx: UIContext): () => void 
       )
     const list = h('div', { class: 'layer-list' })
     for (const { layer: l, depth } of displayRows(layers)) list.append(buildRow(l, depth, sel))
-    root.append(list)
+    root.append(list);applyFilter()
 
     const act1 = doc.getLayer(doc.activeId) ?? doc.activeLayer // language layer: the ROW's opacity / blend (applies to every language)
     if (act1) {
@@ -184,6 +216,7 @@ export function renderLayerPanel(body: HTMLElement, ctx: UIContext): () => void 
     const kids = l.isGroup ? doc.childrenOf(l.id) : []
     const row = h('div', { class: ['layer-row', isActive ? 'sel' : '', !isActive && sel.has(l.id) ? 'multi' : '', l.clipping ? 'clip' : '', l.isGroup ? 'group' : '', l.visible ? '' : 'hidden', swipedId === l.id ? 'swiped' : ''].filter(Boolean).join(' '), style: `margin-left:${depth * 14}px` })
     row.dataset.id = l.id
+    if(marks.has(l.id))row.style.borderLeft='4px solid '+marks.get(l.id)!
     if (l.isGroup && !l.langSet)
       row.append(
         h('button', {
@@ -252,7 +285,42 @@ export function renderLayerPanel(body: HTMLElement, ctx: UIContext): () => void 
     }
     if (l.locked) row.append(icon('lock', 14))
     const vis = h('button', { class: 'ibtn' + (l.visible ? '' : ' off'), title: t('layers.panel.visibilityTitle'), onclick: (e: Event) => (e.stopPropagation(), doc.setLayerProps(l.id, { visible: !l.visible })) }, icon(l.visible ? 'eye' : 'eyeoff', 16))
-    vis.addEventListener('pointerdown', (e) => e.stopPropagation())
+    let timer=0,isolated=false
+    vis.addEventListener('pointerdown',e=>{
+      e.stopPropagation()
+      const owner=vis.ownerDocument.defaultView??window
+      if(e.button!==0||app.engine.active)return
+      isolated=false
+      vis.setPointerCapture(e.pointerId)
+      timer=window.setTimeout(()=>{
+        if(!vis.isConnected||doc!==app.doc||app.engine.active)return
+        const keep=new Set([l.id])
+        for(let parent=l.parentId;parent;parent=doc.getLayer(parent)?.parentId??null)keep.add(parent)
+        const saved=doc.layers.map(x=>x.visible)
+        try{
+          for(const x of doc.layers){
+            let child=false
+            for(let id=x.parentId;id;id=doc.getLayer(id)?.parentId??null)if(id===l.id){child=true;break}
+            x.visible=keep.has(x.id)||child&&x.visible
+          }
+          isolated=true;app.renderNow()
+        }finally{
+          doc.layers.forEach((x,i)=>x.visible=saved[i])
+          app.compositor.compose(null,null)
+        }
+      },360)
+      const restore=()=>{
+        clearTimeout(timer)
+        owner.removeEventListener('pointerup',restore,true)
+        owner.removeEventListener('pointercancel',restore,true)
+        owner.removeEventListener('blur',restore)
+        if(isolated)app.requestRender()
+      }
+      owner.addEventListener('pointerup',restore,true)
+      owner.addEventListener('pointercancel',restore,true)
+      owner.addEventListener('blur',restore)
+    })
+    vis.addEventListener('click',e=>{if(isolated){e.stopImmediatePropagation();isolated=false}},true)
     row.append(vis)
     row.append(
       h(
@@ -710,6 +778,7 @@ export function renderLayerPanel(body: HTMLElement, ctx: UIContext): () => void 
     offLang = doc.events.on('lang', onLayers)
     offCommit = doc.events.on('commit', (e) => thumbs.markDirty(e.layerId))
     view = { kind: 'list' }
+    filters=false;filter.value='';mode.selectedIndex=0
     schedule()
   })
   thumbs.onUpdate = () => void 0

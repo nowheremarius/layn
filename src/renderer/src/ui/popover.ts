@@ -60,6 +60,7 @@ export class PopoverHost {
   open(id: string, anchor: HTMLElement, build: (body: HTMLElement, close: () => void) => (() => void) | void, opts: PopoverOptions = {}): void {
     this.close()
     this.openId = id
+    this.el.dataset.panel=id
     this.anchor = anchor
     this.last = { id, anchor, build, opts }
     this.bodyEl.replaceChildren()
@@ -87,6 +88,7 @@ export class PopoverHost {
   close(): void {
     if (!this.openId) return
     this.openId = null
+    delete this.el.dataset.panel
     this.el.style.display = 'none'
     this.anchor?.classList.remove('active')
     this.anchor = null

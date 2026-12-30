@@ -1,5 +1,5 @@
 import type { App } from '../../app/app'
-import { onLangChange, t, tk } from '../../i18n'
+import { getLang,onLangChange, t, tk } from '../../i18n'
 import { h } from '../../ui/dom'
 import { clearSelection, colorFillSelection, copyPaste, selectLayerContents } from './actions'
 import type { LiveEdit } from './selection'
@@ -46,6 +46,16 @@ export interface BarDeps {
 /** Floating tool bar for the Selection and Transform tools. */
 export class Bar {
   readonly el: HTMLElement
+  private lockRatio=true
+  syncCoordinates(){
+    const s=this.d.xf.session
+    if(!s||!this.el.classList.contains('expanded'))return
+    const b=s.dimensions
+    const values=[b.x,b.y,b.w,b.h,s.rotationDeg]
+    this.el.querySelectorAll<HTMLInputElement>('.coords input[type=number]').forEach((input,i)=>{
+      if(input!==document.activeElement)input.value=String(+values[i].toFixed(2))
+    })
+  }
   private mode: 'selection' | 'transform' | null = null
   private sub: null | 'feather' | 'saveload' = null
   private feather: { edit: LiveEdit; pct: number } | null = null
@@ -60,6 +70,7 @@ export class Bar {
 
   show(mode: 'selection' | 'transform' | null): void {
     if (mode !== this.mode) this.closeFeather(false)
+    if(this.mode!==mode)this.el.classList.remove('expanded')
     this.mode = mode
     if (mode !== 'selection') this.sub = null
     this.render()
@@ -67,10 +78,22 @@ export class Bar {
 
   render(): void {
     const el = this.el
+    const expanded=el.classList.contains('expanded')
     el.replaceChildren()
     el.style.display = this.mode ? 'flex' : 'none'
     if (this.mode === 'selection') this.renderSelection()
     else if (this.mode === 'transform') this.renderTransform()
+    if(this.mode && el.firstElementChild){
+      const more=h('button',{text:'•••',title:getLang()==='ru'?'Другие действия':'More actions','aria-expanded':String(expanded),
+        onclick:()=>more.setAttribute('aria-expanded',String(el.classList.toggle('expanded')))})
+      el.firstElementChild.prepend(more)
+      if(this.mode==='transform'){
+        const main=el.firstElementChild,last=el.lastElementChild!
+        main.prepend(...[...last.querySelectorAll('button')])
+        const options=[...main.children].slice(9)
+        last.append(...options)
+      }
+    }
   }
 
   private btn(label: string, on: boolean, fn: () => void, title = ''): HTMLButtonElement {
@@ -112,6 +135,9 @@ export class Bar {
         this.render()
       }, t('selectxform.bar.subtractFromSelection'))
     )
+    r1.append(this.btn(getLang()==='ru'?'Пересечь':'Intersect',selSettings.mode==='intersect',()=>{
+      selSettings.mode=selSettings.mode==='intersect'?'replace':'intersect';this.render()
+    }))
     if (selSettings.shape === 'rect' || selSettings.shape === 'ellipse') {
       const cb = h('input', { type: 'checkbox', checked: selSettings.uniform })
       cb.addEventListener('change', () => (selSettings.uniform = cb.checked))
@@ -302,6 +328,24 @@ export class Bar {
       this.btn(t('selectxform.xform.cancel'), false, () => this.d.closeAll()),
       this.btn(t('selectxform.xform.done'), true, () => this.d.closeAll(true))
     )
-    this.el.append(r1, r2, r3)
+    const coords=h('div',{class:'sx-row coords'})
+    const locked=h('input',{type:'checkbox',checked:this.lockRatio,onchange:()=>this.lockRatio=locked.checked})
+    const data=()=>({...s.dimensions,angle:s.rotationDeg})
+    for(const [key,name] of [['x','X'],['y','Y'],['w',getLang()==='ru'?'Ш':'W'],['h',getLang()==='ru'?'В':'H'],['angle','°']] as const){
+      const field=h('input',{type:'number',step:'any',value:+data()[key].toFixed(2)})
+      field.onchange=()=>{
+        const n=field.valueAsNumber,b=data()
+        if(!Number.isFinite(n)||Math.abs(n)>1e6)return
+        if(key==='angle')s.rotateBy((n-b.angle)*Math.PI/180)
+        else if(key==='x')s.nudge(n-b.x,0)
+        else if(key==='y')s.nudge(0,n-b.y)
+        else if(key==='w')s.resizeTo(n,locked.checked?n*b.h/b.w:b.h)
+        else s.resizeTo(locked.checked?n*b.w/b.h:b.w,n)
+        this.render()
+      }
+      coords.append(h('label',{},name,field))
+    }
+    coords.append(h('label',{},locked,getLang()==='ru'?'Пропорции':'Lock ratio'))
+    this.el.append(r1,coords,r2,r3)
   }
 }

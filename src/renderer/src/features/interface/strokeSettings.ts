@@ -27,7 +27,6 @@ export function modeSelect() {
   el.value = prefs.v.stroke.mode
   el.onchange = () => {
     prefs.v.stroke.mode = el.value as Mode
-    prefs.v.stroke.devices = false
     prefs.touch('stroke')
   }
   return el
@@ -108,10 +107,7 @@ export function profileControls(pane: HTMLElement, app: App) {
     row(tr('Удержание', 'Hold'), hold),
     h('p', {
       class: 'kbd',
-      text: tr(
-        'Задержка и разрешение удержания задаются в QuickShape для текущего рисунка.',
-        'Set the hold delay and enable holding in QuickShape for this artwork.'
-      )
+      text: tr('QuickShape и задержка сохраняются с рисунком.', 'QuickShape and hold delay are saved with the artwork.')
     }),
     row(tr('Отдельные профили устройств', 'Device profiles'), device),
     assignments
@@ -186,7 +182,24 @@ export function strokePad(app: App, onPressure: (p: number) => void) {
     ctx.clearRect(0, 0, w, hgt)
     if (history.length) ctx.putImageData(history[history.length - 1], 0, 0)
   }
+  const graph = h('canvas', { width: w, height: 54, style: 'width:100%;height:auto' })
+  const chart = graph.getContext('2d')!
+  let sizes: number[] = []
+  function graphPath() {
+    chart.clearRect(0, 0, w, 54)
+    for (const [series, col] of [
+      [raw.map((p) => p.pressure), '#ff9358'],
+      [sizes.map((s) => s / Math.max(1, Math.min(55, app.state.settings.size))), '#00bd9a']
+    ] as const) {
+      chart.beginPath()
+      series.forEach((n, i) => chart.lineTo((i * w) / Math.max(1, series.length - 1), 51 - Math.min(1, n) * 48))
+      chart.strokeStyle = col
+      chart.lineWidth = 1.6
+      chart.stroke()
+    }
+  }
   function draw(path: Sample[]) {
+    sizes = []
     repaint()
     if (!path.length) return
     const st = app.state
@@ -206,7 +219,16 @@ export function strokePad(app: App, onPressure: (p: number) => void) {
         seed: 1234,
         raw: true
       },
-      { stamp: (d, t) => engine.stamp(d, t), restart: () => engine.restart() }
+      {
+        stamp: (d, t) => {
+          if (!t) for (const dab of d) sizes.push(dab.size)
+          engine.stamp(d, t)
+        },
+        restart: () => {
+          sizes = []
+          engine.restart()
+        }
+      }
     )
     for (const p of path) pipe.push(p)
     pipe.end()
@@ -315,8 +337,10 @@ export function strokePad(app: App, onPressure: (p: number) => void) {
       y = ((e.clientY - r.top) * hgt) / r.height
     if (prev && Math.hypot(x - prev.x, y - prev.y) > 0.01) session.append({ ...prev, x, y, t: e.timeStamp })
     raw = session.raw.slice()
+    held = session.preview !== session.live
     last = session.finish().slice()
     draw(last)
+    graphPath()
     history.push(ctx.getImageData(0, 0, w, hgt))
     if (history.length > 16) history.shift()
     reset()
@@ -334,13 +358,53 @@ export function strokePad(app: App, onPressure: (p: number) => void) {
     reset()
     raw = []
     last = []
+    sizes = []
+    graphPath()
     if (undo) history.pop()
     else history.length = 0
     onPressure(0)
     repaint()
   }
+  let held = false,
+    replayFrame = 0
+  function replay() {
+    if (session || !raw.length || !history.length) return
+    const st = app.state,
+      v = prefs.v,
+      hold = projectHold(app.doc)
+    const cfg = resolveStroke(
+      v.stroke,
+      st.preset,
+      { ...st.smoothing, amount: v.streamline ?? st.preset.streamline },
+      raw[0].pointerType
+    )
+    const s = new StrokeSession({ ...cfg, tolerance: hold.tolerance, delay: hold.holdMs, minimum: hold.minLength })
+    s.begin(raw[0])
+    s.push(raw.slice(1))
+    if (held && hold.enabled) {
+      const candidate = s.advance(raw.at(-1)!.t + hold.holdMs)
+      if (candidate) s.choose(candidate.shape ?? 'curve')
+    }
+    last = s.finish().slice()
+    history.pop()
+    draw(last)
+    history.push(ctx.getImageData(0, 0, w, hgt))
+    graphPath()
+    compare()
+    status.textContent = tr('Повтор · ', 'Replay · ') + Math.round(s.options.amount * 100) + '%'
+  }
+  const stop = prefs.events.on('change', () => {
+    cancelAnimationFrame(replayFrame)
+    replayFrame = requestAnimationFrame(replay)
+  })
   el.append(
+    graph,
+    h('div', {
+      class: 'kbd',
+      text: tr('Оранжевый · нажим   /   Зелёный · толщина', 'Orange · pressure   /   Green · width')
+    }),
     status,
+    button(tr('Повтор', 'Replay'), replay),
     button(tr('Отмена', 'Undo'), () => clear(true)),
     button(tr('Очистить', 'Clear'), () => clear(false)),
     button(tr('Сравнить', 'Compare'), () => {
@@ -354,6 +418,8 @@ export function strokePad(app: App, onPressure: (p: number) => void) {
     el,
     dispose() {
       reset()
+      stop()
+      cancelAnimationFrame(replayFrame)
       gpu.dispose()
     }
   }

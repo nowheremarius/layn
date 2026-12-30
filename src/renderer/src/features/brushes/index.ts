@@ -1,7 +1,8 @@
 import type { App } from '../../app/app'
 import { hsvToRgb, rgbToHex } from '../../app/state'
 import { BrushPreset } from '../../core/brush'
-import { getBrushPreset } from '../../brush/presets'
+import {registerAction} from '../../input/actions'
+import { brushName,getBrushPreset } from '../../brush/presets'
 import { getTextureDef } from '../../brush/textures'
 import { t, tk } from '../../i18n'
 import { registerMenuItem, registerPanel, UIContext } from '../../ui/registry'
@@ -44,8 +45,21 @@ export function install(app: App, ui: unknown): void {
     })
   }
 
+  const bindBrushes=()=>{
+    const seen=new Set<string>()
+    for(const set of library.sets)for(const brush of library.brushesOf(set.id)){
+      if(seen.has(brush.id))continue
+      seen.add(brush.id)
+      registerAction({id:'preset.'+brush.id,label:()=>brushName(brush),category:'Tools',run:()=>{
+        if(!getBrushPreset(brush.id))return
+        st.setTool('brush');st.setPreset('brush',brush.id)
+      }})
+    }
+  }
+  library.events.on('change',bindBrushes)
   // restore the stored library (custom brushes, edited defaults, sets, favorites, recents)
   void library.load().then(() => {
+    bindBrushes()
     for (const t of ['brush', 'smudge', 'eraser'] as const) {
       const ts = st.toolSettings[t]
       if (!getBrushPreset(ts.presetId)) st.setPreset(t, t === 'brush' ? 'hard-round' : t === 'smudge' ? 'smudge-soft' : 'eraser-hard')

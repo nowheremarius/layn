@@ -205,7 +205,7 @@ export class QuickShape {
       if (!valid() || !app.engine.live) return
       const stabilized = api.stabilized(pts)
       base = stabilized.path
-      amount = stabilized.amount
+      amount = resolved.finalAmount??stabilized.amount
       intensive=stabilized.intensive
       preview = decide(base, config.minLength)
       if (!preview) return

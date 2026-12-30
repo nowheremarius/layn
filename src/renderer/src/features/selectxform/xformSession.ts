@@ -348,6 +348,12 @@ export class TransformSession {
   }
 
   /** Scale to fit the canvas and centre. */
+  get dimensions(){return netBounds(this.net)}
+  resizeTo(w:number,h:number):void{
+    const b=this.dimensions
+    if(b.w<=0||b.h<=0||w<1||h<1||w>65536||h>65536)return
+    this.applyMap(p=>({x:b.x+(p.x-b.x)*w/b.w,y:b.y+(p.y-b.y)*h/b.h}))
+  }
   fitToScreen(): void {
     const b = netBounds(this.net)
     const wr = this.inf ? workRect(this.app) : { x: 0, y: 0, w: this.app.doc.width, h: this.app.doc.height }

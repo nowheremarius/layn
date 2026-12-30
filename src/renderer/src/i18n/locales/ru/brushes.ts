@@ -211,7 +211,7 @@ const dict: Record<string, string> = {
   'brushes.studio.dynamics': 'Динамика',
   'brushes.studio.speedSpacing': 'Скорость: интервал',
   'brushes.studio.negativeSpeedValuesShrink': 'Отрицательные значения скорости уменьшают, ослабляют и сближают отпечатки мазка при быстром движении.',
-  'brushes.studio.penApplePencil': 'Перо (Apple Pencil)',
+  'brushes.studio.penApplePencil': 'Перо и нажим',
   'brushes.studio.orientToScreen': 'Ориентировать по экрану',
   'brushes.studio.minimumSize': 'Минимальный размер',
   'brushes.studio.minimumOpacity': 'Минимальная непрозрачность',

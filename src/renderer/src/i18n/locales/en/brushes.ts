@@ -211,7 +211,7 @@ const dict: Record<string, string> = {
   'brushes.studio.dynamics': 'Dynamics',
   'brushes.studio.speedSpacing': 'Speed spacing',
   'brushes.studio.negativeSpeedValuesShrink': 'Negative speed values shrink / fade / tighten the stroke when you move faster.',
-  'brushes.studio.penApplePencil': 'Pen (Apple Pencil)',
+  'brushes.studio.penApplePencil': 'Pen pressure',
   'brushes.studio.orientToScreen': 'Orient to screen',
   'brushes.studio.minimumSize': 'Minimum size',
   'brushes.studio.minimumOpacity': 'Minimum opacity',

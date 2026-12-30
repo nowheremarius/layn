@@ -9,6 +9,8 @@ export interface StrokePrefs {
   profiles: Profile[]
   mouse: string
   pen: string
+  liveEnabled?: boolean
+  finalAmount?: number
   devices: boolean
 }
 export function defaults(): StrokePrefs {
@@ -34,6 +36,8 @@ export function sanitize(v: StrokePrefs): StrokePrefs {
         p.radius <= 100
     )
   for (const key of ['mouse', 'pen'] as const) if (clean.profiles.some((p) => p.id === v[key])) clean[key] = v[key]
+  if (v.liveEnabled === false) clean.liveEnabled = false
+  if (typeof v.finalAmount === 'number' && v.finalAmount >= 0 && v.finalAmount <= 1) clean.finalAmount = v.finalAmount
   clean.devices = v.devices === true
   return clean
 }
@@ -52,6 +56,8 @@ export function resolveStroke(
     profile: profile?.mode ?? v.mode,
     amount: profile?.amount ?? s.amount,
     lazyRadius: profile?.radius ?? s.lazyRadius,
+    liveEnabled: v.liveEnabled,
+    finalAmount: v.finalAmount,
     hold: v.hold,
     zoom
   }

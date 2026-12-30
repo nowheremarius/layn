@@ -133,6 +133,7 @@ export function install(app: App, ui: unknown): void {
   }
 
   xf.onChange = () => {
+    bar.syncCoordinates()
     overlay.invalidate()
     if (mode === 'transform' && !xf.session) setActive(null, null)
   }

@@ -6,7 +6,7 @@ export interface Pt {
   y: number
 }
 
-export type SelMode = 'replace' | 'add' | 'subtract'
+export type SelMode = 'replace' | 'add' | 'subtract' | 'intersect'
 
 export interface MaskPatch {
   /** integer rect inside the canvas */
@@ -156,6 +156,7 @@ export function combinePatch(dst: Uint8Array, w: number, patch: MaskPatch, mode:
     let s = y * rect.w
     for (let x = 0; x < rect.w; x++, o++, s++) {
       const v = data[s]
+      if(mode==='intersect'){dst[o]=Math.round(dst[o]*v/255);continue}
       if (!v) continue
       if (mode === 'subtract') dst[o] = ((dst[o] * (255 - v) + 127) / 255) | 0
       else {

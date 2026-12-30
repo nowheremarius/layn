@@ -18,6 +18,8 @@ export const modes = [
 export type Mode = (typeof modes)[number]
 export type HoldMode = 'off' | 'curve' | 'shape' | 'both'
 export interface Options extends StabilizerSettings {
+  liveEnabled?:boolean
+  finalAmount?:number
   profile?: Mode
   zoom?: number
   hold?: HoldMode
@@ -50,6 +52,7 @@ export class StrokeSession {
   private result?: Sample[]
   private zoom: number
   private strength: number
+  private finalStrength:number
   private profile: Mode
 
   constructor(options: Options) {
@@ -58,6 +61,7 @@ export class StrokeSession {
     const amount = this.profile === 'Raw' ? 0 : clamp(options.amount)
     this.options = Object.freeze({ ...options, amount })
     this.strength = amount * scale[this.profile]
+    this.finalStrength=this.profile==='Raw'?0:clamp(options.finalAmount??amount)*scale[this.profile]
     const lazy = this.profile === 'Stabilized' || options.mode === 'lazy'
     this.filter = new InputStabilizer({
       ...options,
@@ -102,7 +106,7 @@ export class StrokeSession {
       this.selected = undefined
     }
     this.raw.push(s)
-    const p = this.profile === 'Raw' ? { ...s } : this.filter.push(s)
+    const p = this.profile === 'Raw' || this.options.liveEnabled===false ? { ...s } : this.filter.push(s)
     // Bound lag in screen space, even after long coalesced packets.
     const speed = last ? (distance(last, s) * this.zoom) / Math.max(0.01, s.t - last.t) : 0
     const radius =
@@ -151,15 +155,16 @@ export class StrokeSession {
    * Keep the input order and project the filtered dynamics onto the corrected path. */
   path(intensive = false): Sample[] {
     const n = this.raw.length
-    if (n < 3 || !this.strength)
+    const strength=this.finalStrength
+    if (n < 3 || !strength)
       return this.live.map((p, i) => (i === n - 1 ? { ...p, x: this.raw[i].x, y: this.raw[i].y } : p))
     const strong = intensive || this.profile === 'Intensive'
-    const target = smoothPath(this.raw, (1 - Math.pow(1 - this.strength, strong ? 4 : 2)) * 100)
+    const target = smoothPath(this.raw, (1 - Math.pow(1 - strength, strong ? 4 : 2)) * 100)
     return target.map((p, i) => {
       const s = this.raw[i],
         l = this.live[i]
       const delta = distance(p, s)
-      const cap = ((strong ? 6 : 4) * this.strength) / this.zoom
+      const cap = ((strong ? 6 : 4) * strength) / this.zoom
       const a = delta > cap ? cap / delta : 1
       return { ...l, x: s.x + (p.x - s.x) * a, y: s.y + (p.y - s.y) * a }
     })

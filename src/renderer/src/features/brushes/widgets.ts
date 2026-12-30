@@ -132,6 +132,19 @@ export function sliderRow(label: I18nText, get: () => number, set: (v: number) =
     input.value = String(Math.round(toPos(v) * 1000))
     val.textContent = fmtValue(v, o.fmt)
   }
+  const start=get()
+  val.tabIndex=0
+  val.style.cursor='text'
+  val.onclick=()=>{
+    if(val.firstElementChild)return
+    const scale=o.fmt==='pct'||o.fmt==='signed'?100:1
+    const field=h('input',{type:'number',value:+(get()*scale).toFixed(4),style:'width:60px;min-width:0',step:'any'})
+    val.replaceChildren(field);field.focus();field.select()
+    field.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')field.blur();if(e.key==='Escape'){field.value='';field.blur()}}
+    field.onblur=()=>{if(Number.isFinite(field.valueAsNumber))set(Math.min(o.max,Math.max(o.min,field.valueAsNumber/scale)));show()}
+  }
+  val.onkeydown=e=>{if(e.key==='Enter'&&e.target===val)val.click()}
+  input.ondblclick=()=>{set(start);show()}
   input.addEventListener('input', () => {
     let v = fromPos(Number(input.value) / 1000)
     v = Math.round(v / step) * step

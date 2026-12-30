@@ -1,6 +1,6 @@
 import type { App } from '../../app/app'
 import { rgbToHsv } from '../../app/state'
-import { I18nRef, t, tk } from '../../i18n'
+import { getLang,I18nRef, t, tk } from '../../i18n'
 import { h } from '../../ui/dom'
 import { registerMenuItem } from '../../ui/registry'
 import { frameRect } from '../frame/workRect'
@@ -21,7 +21,7 @@ export function installReference(app: App): { open(): void; close(): void } {
   const btn = (text: string | I18nRef, fn: () => void): HTMLButtonElement => h('button', typeof text === 'string' ? { class: 'bwf-btn', icon: text.slice(1), iconSize: 14, style: 'padding:2px 8px', onclick: fn } : { class: 'bwf-btn', text, style: 'padding:2px 8px', onclick: fn }) as HTMLButtonElement
   const bCanvas = btn(tk('guides.reference.canvas'), () => setMode('canvas'))
   const bImage = btn(tk('guides.reference.image'), () => setMode('image'))
-  const file = h('input', { type: 'file', accept: 'image/*', style: 'display:none' }) as HTMLInputElement
+  const file = h('input', { type: 'file',multiple:true, accept: 'image/*', style: 'display:none' }) as HTMLInputElement
   const hd = h('div', { class: 'hd' }, h('span', { class: 't', text: tk('guides.reference.reference') }), bCanvas, bImage, btn(tk('core.common.import'), () => file.click()), btn(tk('guides.reference.fit'), () => fit()), btn('@clear', () => close()))
   const el = h('div', { class: 'bwf-ref' }, hd, cv, file)
   document.body.append(el)
@@ -117,13 +117,30 @@ export function installReference(app: App): { open(): void; close(): void } {
     if (m === 'canvas') refreshMirror()
     fit()
   }
+  const images:ImageBitmap[]=[]
+  const tabs=h('div',{class:'ref-images'})
+  el.insertBefore(tabs,cv)
   file.addEventListener('change', async () => {
-    const f = file.files?.[0]
-    file.value = ''
-    if (!f) return
-    const bmp = await createImageBitmap(f)
-    img = { w: bmp.width, h: bmp.height, draw: (g, x, y, w, hh) => g.drawImage(bmp, x, y, w, hh) }
-    setMode('image')
+    const files=[...file.files??[]]
+    file.value=''
+    for(const f of files){
+      try{
+        const bmp=await createImageBitmap(f)
+        images.push(bmp)
+        const use=()=>{
+          img={w:bmp.width,h:bmp.height,draw:(g,x,y,w,hh)=>g.drawImage(bmp,x,y,w,hh)}
+          setMode('image')
+        }
+        const choose=h('button',{text:f.name,title:f.name,onclick:use})
+        const group=h('span',{},choose,h('button',{text:'×',onclick:()=>{
+          bmp.close();images.splice(images.indexOf(bmp),1);group.remove()
+          img=null
+          const first=tabs.querySelector('button')
+          if(first)first.click();else setMode('canvas')
+        }}))
+        tabs.append(group);use()
+      }catch{app.notify(getLang()==='ru'?'Не удалось открыть изображение':'Could not open image')}
+    }
   })
 
   const open = (): void => {
@@ -217,7 +234,13 @@ export function installReference(app: App): { open(): void; close(): void } {
     const p = local(e as unknown as PointerEvent)
     zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015))
   }, { passive: false })
-  cv.addEventListener('dblclick', () => fit())
+  cv.addEventListener('dblclick', e=>{
+    if(mode!=='canvas'||!mirror){fit();return}
+    const r=cv.getBoundingClientRect()
+    const region=app.doc.isInfinite?frameRect(app.doc)??app.doc.contentBounds():null
+    const x=(e.clientX-r.left-v.x)/(v.s*mirror.w),y=(e.clientY-r.top-v.y)/(v.s*mirror.h)
+    if(x>=0&&x<=1&&y>=0&&y<=1)app.setView({...app.view,cx:(region?.x??0)+x*(region?.w??app.doc.width),cy:(region?.y??0)+y*(region?.h??app.doc.height)})
+  })
 
   const api = { open, close }
   const toggle = (): void => (el.classList.contains('open') ? close() : open())

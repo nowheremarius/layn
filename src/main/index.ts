@@ -225,8 +225,10 @@ function createWindow(): void {
     if (d.reason !== 'clean-exit') recoverWindow(d.reason === 'oom' ? 'oom' : 'crash')
   })
   // Block accidental navigation / new windows (except the "Project canvas" presentation window, an inert about:blank page)
-  win.webContents.setWindowOpenHandler(({ frameName }) =>
-    frameName === 'bw-projector'
+  win.webContents.setWindowOpenHandler(({ frameName, url }) =>
+    url === 'about:blank' && /^layn-panel-(brush|layers|color)$/.test(frameName)
+      ? { action: 'allow', overrideBrowserWindowOptions: { width: 355, height: 560, minWidth: 300, minHeight: 270, autoHideMenuBar:true, webPreferences: {sandbox:true,contextIsolation:true,nodeIntegration:false} } }
+      : frameName === 'bw-projector'
       ? { action: 'allow', overrideBrowserWindowOptions: { title: mt('window.projector'), backgroundColor: '#000000', autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true } } }
       : { action: 'deny' }
   )

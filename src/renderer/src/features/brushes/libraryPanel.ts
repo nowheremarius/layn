@@ -1,7 +1,7 @@
 import type { ToolId } from '../../app/state'
 import { BrushPreset } from '../../core/brush'
 import { brushName, isDefaultBrush, setName } from '../../brush/presets'
-import { I18nRef, t, tk } from '../../i18n'
+import { getLang,I18nRef, t, tk } from '../../i18n'
 import { h } from '../../ui/dom'
 import type { UIContext } from '../../ui/registry'
 import { askText, editBrush, importViaDialog, shareBrush, shareSet } from './actions'
@@ -87,6 +87,19 @@ export function renderLibrary(toolId: ToolId) {
     // ------------------------------------------------------------ sets column
     const setsEl = h('div', { class: 'bl-sets' })
     const brushesEl = h('div', { class: 'bl-brushes' })
+    const ru=getLang()==='ru'
+    const zoom=h('input',{type:'range',min:38,max:104,value:localStorage.getItem('layn.brushZoom')||48,title:ru?'Размер превью':'Preview size',style:'max-width:68px;flex:none'})
+    const update=()=>{
+      brushesEl.classList.toggle('tiles',localStorage.getItem('layn.grid')==='1')
+      brushesEl.style.setProperty('--sample',zoom.value+'px')
+    }
+    zoom.oninput=()=>{localStorage.setItem('layn.brushZoom',zoom.value);update()}
+    const view=h('button',{class:'bs-btn sm',icon:'grid',title:ru?'Сетка или список':'Grid or list',onclick:()=>{
+      localStorage.setItem('layn.grid',brushesEl.classList.contains('tiles')?'0':'1');update()
+    }})
+    const own=h('button',{class:'bs-btn sm',text:ru?'Мои':'Mine',onclick:()=>{mine=!mine;own.classList.toggle('primary',mine);fillBrushes()}})
+    let mine=false
+    top.insertBefore(view,newBtn);top.insertBefore(zoom,view);top.insertBefore(own,view);update()
     const setOf = (id: string): string => (id === RECENT_ID ? t('brushes.library.recent') : id === FAVORITES_ID ? t('brushes.library.favorites') : library.set(id) ? setName(library.set(id)!) : '')
 
     const fillSets = (): void => {
@@ -95,6 +108,7 @@ export function renderLibrary(toolId: ToolId) {
         const row = h('div', { class: 'bl-set' + (selSet === id ? ' sel' : ''), 'data-set': id }, h('span', { class: 'n', text: name }), h('span', { class: 'kbd', text: String(library.brushesOf(id).length) }))
         row.addEventListener('click', () => {
           if (dragSuppress) return
+          if(mine){mine=false;own.classList.remove('primary');selSet=''}
           if (selSet === id && !virtual) return void setMenu(row, id)
           selSet = id
           localStorage.setItem('bw.lib.set', id)
@@ -158,6 +172,10 @@ export function renderLibrary(toolId: ToolId) {
     }
 
     // ------------------------------------------------------------ brush rows
+    let hover:HTMLElement|undefined
+    const hidePreview=()=>{hover?.remove();hover=undefined}
+    off.push(hidePreview)
+    brushesEl.addEventListener('scroll',hidePreview)
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
@@ -203,9 +221,10 @@ export function renderLibrary(toolId: ToolId) {
     const rows: { el: HTMLElement; b: BrushPreset }[] = []
 
     const fillBrushes = (): void => {
+      hidePreview();io.disconnect()
       brushesEl.replaceChildren()
       rows.length = 0
-      const list = query.trim() ? library.search(query) : library.brushesOf(selSet)
+      const list = mine?library.sets.flatMap(x=>library.brushesOf(x.id)).filter((b,i,a)=>!isDefaultBrush(b.id)&&a.findIndex(x=>x.id===b.id)===i&&brushName(b).toLowerCase().includes(query.toLowerCase())):query.trim() ? library.search(query) : library.brushesOf(selSet)
       if (!list.length) brushesEl.append(h('div', { class: 'empty', text: query ? tk('brushes.library.noBrushesMatch') : selSet === RECENT_ID ? tk('brushes.library.brushesYouPaintWith') : selSet === FAVORITES_ID ? tk('brushes.library.starABrushTo') : tk('brushes.library.thisSetIsEmpty') }))
       for (const b of list) {
         const cv = h('canvas', { width: TW, height: TH }) as HTMLCanvasElement
@@ -215,6 +234,23 @@ export function renderLibrary(toolId: ToolId) {
         star.addEventListener('pointerdown', (e) => e.stopPropagation())
         const row = h('div', { class: 'bl-row' + (selBrushId() === b.id ? ' sel' : ''), 'data-id': b.id }, h('div', { class: 'info' }, h('div', { class: 'nm', text: brushName(b), title: brushName(b) })), cv, star)
         const wrap = h('div', { class: 'bl-row-wrap' })
+        const caption=brushName(b)+' · '+Math.round(b.defaultSize)+' px · '+Math.round(b.streamline*100)+'%'
+        let timer=0
+        row.onpointerenter=()=>{
+          timer=window.setTimeout(()=>{
+            if(!row.isConnected||app.engine.active)return
+            const box=row.getBoundingClientRect()
+            const enlarged=h('div',{class:'brush-hover'},h('b',{text:caption}))
+            enlarged.style.left=(box.right+320<innerWidth?box.right+12:Math.max(8,box.left-316))+'px'
+            enlarged.style.top=Math.max(0,Math.min(innerHeight-235,box.top))+'px'
+            for(const n of [8,24,52]){
+              const sample=brushThumbnail(app,{...b,id:b.id+'-hover-'+n,props:{...b.props,previewSize:1},preview:{...b.preview,pressureMin:n===8?1:n===24?.01:.85},defaultSize:n},280,58)
+              if(sample){const c=h('canvas',{width:280,height:58});c.getContext('2d')!.drawImage(sample,0,0);enlarged.append(c)}
+            }
+            hidePreview();hover=enlarged;document.body.append(enlarged)
+          },500)
+        }
+        row.onpointerleave=row.onpointerdown=row.onpointercancel=()=>{clearTimeout(timer);hidePreview()}
         const swipe = h(
           'div',
           { class: 'bl-swipe' },

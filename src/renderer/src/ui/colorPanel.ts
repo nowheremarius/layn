@@ -1,3 +1,4 @@
+import {field,geometry,sample,position} from './picker'
 import type { HSV } from '../app/state'
 import { getLang, t } from '../i18n'
 import { attachColorDrag } from '../features/color/colorDrop'
@@ -216,7 +217,8 @@ export function renderColorPanel(body: HTMLElement, ctx: UIContext): () => void 
     const discKnob = h('div', { class: 'knob big' })
     const wrap = h('div', { class: 'bw-disc-wrap', style: `width:${SIZE}px;height:${SIZE}px` }, cv, ringKnob, discKnob)
     const RING_IN = 0.8
-    const DISC_R = 0.72
+    const shape=geometry()
+    const DISC_R = shape==='disc'?.72:.54
     let drawnHue = -1
     const draw = (hue: number): void => {
       const N = cv.width
@@ -236,10 +238,10 @@ export function renderColorPanel(body: HTMLElement, ctx: UIContext): () => void 
             if (ang < 0) ang += 360
             rgb = hsvToRgb({ h: ang, s: 1, v: 1 })
             a = Math.min(1, R - d, d - (R * RING_IN - 1))
-          } else if (d <= R * DISC_R + 1) {
-            const rr = R * DISC_R
-            rgb = hsvToRgb({ h: hue, s: clamp01(dx / (2 * rr) + 0.5), v: clamp01(0.5 - dy / (2 * rr)) })
-            a = Math.min(1, R * DISC_R + 1 - d)
+           } else {
+            const rr=R*DISC_R
+            rgb=field(dx/rr,dy/rr,hue,shape)
+            a=1
           }
           if (rgb) {
             img.data[o] = rgb[0] * 255
@@ -257,14 +259,14 @@ export function renderColorPanel(body: HTMLElement, ctx: UIContext): () => void 
         const dx = x - r.width / 2
         const dy = y - r.height / 2
         const d = Math.hypot(dx, dy) / (r.width / 2)
-        if (first) mode = d >= (RING_IN + DISC_R) / 2 ? 'ring' : 'disc'
+        if(first)mode=d>=.79?'ring':'disc'
         if (mode === 'ring') {
           let ang = (Math.atan2(dy, dx) * 180) / Math.PI
           if (ang < 0) ang += 360
           put({ ...cur(), h: ang })
         } else {
           const rr = (r.width / 2) * DISC_R
-          put({ ...cur(), s: clamp01(dx / (2 * rr) + 0.5), v: clamp01(0.5 - dy / (2 * rr)) })
+          put({...cur(),...sample(dx/rr,dy/rr,shape)})
         }
       },
       () => put(cur(), true)
@@ -282,8 +284,9 @@ export function renderColorPanel(body: HTMLElement, ctx: UIContext): () => void 
       ringKnob.style.top = R + Math.sin(a) * rm + 'px'
       ringKnob.style.background = `hsl(${c.h},100%,50%)`
       const rr = R * DISC_R
-      discKnob.style.left = R + (c.s - 0.5) * 2 * rr + 'px'
-      discKnob.style.top = R + (0.5 - c.v) * 2 * rr + 'px'
+      const pt=position(c.s,c.v,shape)
+      discKnob.style.left=R+pt.x*rr+'px'
+      discKnob.style.top=R+pt.y*rr+'px'
       discKnob.style.background = hsvToHex(c)
     })
     return h('div', { class: 'bw-tab-page' }, wrap, hsbSliders())

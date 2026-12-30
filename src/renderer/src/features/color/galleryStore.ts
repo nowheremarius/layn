@@ -17,6 +17,10 @@ declare global {
 }
 
 export interface GalleryItem {
+  sample?: boolean
+  versionOf?:string
+  recovered?:boolean
+  bytes?:number
   id: string
   name: string
   width: number
@@ -152,11 +156,11 @@ export class GalleryStore {
       console.error('[gallery] index load failed', e)
     }
     // A verified artwork can reach disk before its index entry.
-    const known = new Set(this.items.map(i => i.id))
-    for (const { name, mtime } of await api().list()) {
+    const known = new Map(this.items.map(i => [i.id,i]))
+    for (const { name, mtime,size } of await api().list()) {
       if (!/^[a-z0-9_-]+\.bwk$/i.test(name)) continue
       const id = name.slice(0, -4)
-      if (known.has(id)) continue
+      if (known.has(id)){known.get(id)!.bytes=size;continue}
       try {
         const bytes = await api().read(name)
         if (!bytes) continue
@@ -165,7 +169,7 @@ export class GalleryStore {
         if (m.format !== 'brushwork' || !Array.isArray(m.layers)) continue
         this.items.push({ id, name: String(m.name || id), width: m.width, height: m.height, infinite: m.kind === 'infinite',
           layers: m.layers.length, created: mtime, modified: mtime, order: this.nextOrder(), stackId: null, profile: 'sRGB', dpi: 132 })
-        known.add(id)
+        const restored=this.items.at(-1)!;restored.recovered=true;restored.bytes=size;known.set(id,restored)
         this.seeded = true
         this.saveIndex()
       } catch (e) { console.warn('[gallery] recovery', name, e) }
@@ -249,6 +253,7 @@ export class GalleryStore {
     const now = Date.now()
     this.items.push({
       id,
+      sample:meta.sample,
       name: meta.name || doc.name || t('core.common.untitled'),
       ...itemSize(doc),
       layers: doc.layers.filter((l) => !(l as any).isGroup).length,
@@ -331,6 +336,7 @@ export class GalleryStore {
       } else {
         r = await saveBwkEx(doc, this.app.compositor, {}, { background, recompose: !background })
         await writeChunked(id + '.bwk', r.bytes)
+        item.bytes=r.bytes.length
       }
       await api().write(id + '.png', r.thumbnail)
       this.dropThumb(id)
@@ -366,7 +372,7 @@ export class GalleryStore {
   // ------------------------------------------------------------------ autosave
   /** Start watching app documents: every committed edit schedules a debounced save. */
   startAutosave(delayMs = 1800): void {
-    this.delayMs = delayMs
+    this.delayMs = Math.min(10000,Math.max(600,Number(localStorage.getItem('layn.autosave'))||delayMs))
     const hook = (doc: Document): void => {
       this.offDoc?.()
       this.offDoc = doc.events.on('commit', (e) => {
@@ -429,6 +435,10 @@ export class GalleryStore {
       }
       return false
     } finally { this.leaving = false }
+  }
+  setAutosaveDelay(ms:number){
+    this.delayMs=Math.min(10000,Math.max(600,ms))
+    localStorage.setItem('layn.autosave',String(this.delayMs))
   }
   private delayMs = 1800
   private saveDue = 0
@@ -501,7 +511,7 @@ export class GalleryStore {
       const prev = await api().read(id + '.bwk~')
       if (!prev) throw e
       console.warn('[gallery] ' + id + '.bwk is unreadable, opening the previous version', e)
-      if (!(await this.importFile(prev, item.name + '-recovered.bwk'))) return false
+      if (!(await this.openPrevious(id,prev))) return false
       this.app.notify(t('gallery.recoveredPrevious'))
       return true
     }
@@ -514,6 +524,7 @@ export class GalleryStore {
     this.app.setDocument(doc)
     this.journal.attach(doc, id)
     if (recovered) {
+      item.recovered=true
       this.app.notify(t('gallery.recovered', { count: recovered }))
       this.dirty.add(doc)
       await this.enqueue(doc, false, true)
@@ -558,6 +569,27 @@ export class GalleryStore {
     this.saveIndex()
   }
 
+  async openPrevious(id:string,bytes?:Uint8Array):Promise<boolean>{
+    const item=this.get(id)
+    const backup=bytes??await api().read(id+'.bwk~')
+    if(!backup||!item)return false
+    const copy=await this.importFile(backup,item.name+'-recovered.bwk')
+    if(!copy)return false
+    this.get(copy)!.recovered=true
+    this.saveIndex(true)
+    return true
+  }
+  async snapshot(id:string){
+    const source=this.get(id)
+    if(!source)throw Error('Unknown document')
+    const copy=await this.duplicate(id)
+    if(!copy)throw Error('Could not duplicate document')
+    const item=this.get(copy)!
+    item.versionOf=source.versionOf||id
+    item.stackId=null
+    item.name=source.name+' · '+new Date().toLocaleString()
+    this.saveIndex(true)
+  }
   async duplicate(id: string): Promise<string | null> {
     const it = this.get(id)
     if (!it) return null
@@ -565,10 +597,10 @@ export class GalleryStore {
     const bytes = await api().read(id + '.bwk')
     if (!bytes) return null
     const nid = newId()
-    await api().write(nid + '.bwk', bytes)
+    if(!await api().write(nid + '.bwk', bytes))throw Error('Could not write document')
     const th = await api().read(id + '.png')
     if (th) await api().write(nid + '.png', th)
-    this.items.push({ ...it, id: nid, name: it.name + t('core.doc.copySuffix'), created: Date.now(), modified: Date.now(), order: this.nextOrder(), deleted: undefined })
+    this.items.push({ ...it, versionOf:undefined,sample:false,recovered:false,id: nid, name: it.name + t('core.doc.copySuffix'), created: Date.now(), modified: Date.now(), order: this.nextOrder(), deleted: undefined })
     this.saveIndex()
     return nid
   }

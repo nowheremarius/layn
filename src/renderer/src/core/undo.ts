@@ -76,6 +76,9 @@ export class UndoStack {
   get top(): Command | null {
     return this.done.length ? this.done[this.done.length - 1] : null
   }
+  get timeline():string[]{
+    return [...this.done,...this.undone.slice().reverse()].map(c=>c.label)
+  }
   get nextUndoLabel(): string | null {
     return this.done.length ? this.done[this.done.length - 1].label : null
   }

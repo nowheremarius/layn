@@ -17,7 +17,7 @@ import { confirmDialog, askText, contextMenu } from './dialogs'
 import { galleryRef } from './galleryRef'
 import { GalleryItem, GalleryStack, GalleryStore, registerGalleryImporter } from './galleryStore'
 import { injectCss } from './styles'
-import { onLangChange, t, tk } from '../../i18n'
+import { getLang,onLangChange, t, tk } from '../../i18n'
 
 export { registerGalleryImporter } from './galleryStore'
 export { GalleryStore } from './galleryStore'
@@ -101,6 +101,15 @@ export function installGallery(app: App, ui: UIContext): void {
   let selecting = false
   const selected = new Set<string>()
   let query = ''
+  const tr=(ru:string,en:string)=>getLang()==='ru'?ru:en
+  let filter=0
+  const starred=(id:string)=>localStorage.getItem('layn.star.'+id)==='1'
+  const pinned=(id:string)=>localStorage.getItem('layn.pin.'+id)==='1'
+  const flip=(kind:string,id:string)=>{
+    const key='layn.'+kind+'.'+id
+    if(localStorage.getItem(key))localStorage.removeItem(key);else localStorage.setItem(key,'1')
+    renderGrid()
+  }
   let sort: SortMode = (localStorage.getItem('bw.gallery.sort') as SortMode) || 'manual'
   let dragId: string | null = null
 
@@ -319,7 +328,8 @@ export function installGallery(app: App, ui: UIContext): void {
       void store.thumbUrl(id).then((u) => u && thumbBox.replaceChildren(h('img', { src: u, draggable: false })))
     } else {
       thumbBox.style.background = 'none'
-      const inner = store.stackItems(e.stack.id).slice(0, 3)
+      const cover=localStorage.getItem('layn.cover.'+id)
+      const inner = store.stackItems(e.stack.id).sort((a,b)=>Number(b.id===cover)-Number(a.id===cover)).slice(0, 3)
       inner.forEach((it, i) => {
         const t = h('div', { class: 'bw-thumb' })
         t.style.left = i * 10 + '%'
@@ -369,7 +379,28 @@ export function installGallery(app: App, ui: UIContext): void {
       e.kind === 'item' ? btn('clear', t('gallery.card.delete'), () => void trashItems([id])) : null,
       e.kind === 'item' && e.item.stackId ? btn('up', t('gallery.card.removeFromStack'), () => store.removeFromStack(id)) : null
     )
-    const el = h('div', { class: 'bw-card' + (selected.has(id) ? ' sel' : '') + (e.kind === 'item' && store.idOf(app.doc) === id ? ' current' : ''), draggable: !selecting }, h('div', { class: 'chk-mark' }, selected.has(id) ? icon('check', 14) : null), thumbBox, nameEl, h('div', { class: 'meta', text: meta }), acts)
+    if(e.kind==='item')acts.append(btn('undo',tr('Открыть предыдущую версию отдельной копией','Open previous save as a copy'),()=>void guard('open',async()=>{
+      if(await store.openPrevious(id))hide()
+      else app.notify(tr('Нет доступной предыдущей копии','No previous save available'))
+    })))
+    if(e.kind==='item'&&e.item.stackId)acts.append(btn('frame',tr('На обложку коллекции','Set as collection cover'),()=>{
+      localStorage.setItem('layn.cover.'+e.item.stackId,id);ui.toast(tr('Обложка сохранена','Cover saved'))
+    }))
+    if(e.kind==='item'&&!e.item.versionOf)acts.append(btn('plus',tr('Сохранить версию','Save version'),()=>void guard('duplicate',async()=>{
+      await store.snapshot(id);renderGrid()
+    })))
+    const markKey='layn.mark.'+id
+    const marks=['','#d57172','#cf9f45','#55ad8b','#779ee8','#b387df']
+    const mark=localStorage.getItem(markKey)||''
+    acts.append(btn('pipette',tr('Сменить цвет метки','Cycle colour tag'),()=>{localStorage.setItem(markKey,marks[(marks.indexOf(mark)+1)%marks.length]);renderGrid()}))
+    const badges=h('div',{class:'gallery-tags'},
+      btn(starred(id)?'starfill':'star',tr('Избранное','Favourite'),()=>flip('star',id)),
+      btn('up',tr('Закрепить','Pin'),()=>flip('pin',id)))
+    badges.classList.toggle('pinned',pinned(id))
+    badges.classList.toggle('fav',starred(id))
+    const el = h('div', { class: 'bw-card' + (selected.has(id) ? ' sel' : '') + (e.kind === 'item' && store.idOf(app.doc) === id ? ' current' : ''), draggable: !selecting }, h('div', { class: 'chk-mark' }, selected.has(id) ? icon('check', 14) : null), thumbBox, nameEl, h('div', { class: 'meta', text: meta }), acts,badges)
+    if(mark)el.style.borderBottom='4px solid '+mark
+    if(e.kind==='item')el.append(h('div',{class:'meta',text:new Date(e.item.modified).toLocaleDateString(getLang()==='ru'?'ru-RU':'en-GB')+(e.item.bytes?' · '+(e.item.bytes<104858?Math.ceil(e.item.bytes/1024)+tr(' КБ',' KB'):(e.item.bytes/1048576).toFixed(1)+tr(' МБ',' MB')):'')}))
     el.addEventListener('click', () => {
       if (el.classList.contains('swiped')) return el.classList.remove('swiped')
       if (selecting) {
@@ -528,7 +559,23 @@ export function installGallery(app: App, ui: UIContext): void {
       )
     }
     root.classList.toggle('select', selecting)
-    root.replaceChildren(bar, h('div', { class: 'bw-g-grid' }))
+    const grid=h('div',{class:'bw-g-grid'})
+    const nav=h('div',{class:'gallery-nav'})
+    const range=h('input',{type:'range',min:180,max:380,step:10,value:localStorage.getItem('layn.card')||230,title:tr('Размер карточек','Card size')})
+    const layout=()=>{
+      grid.classList.toggle('rows',localStorage.getItem('layn.cards')==='rows')
+      grid.style.setProperty('--card-size',range.value+'px')
+    }
+    range.oninput=()=>{localStorage.setItem('layn.card',range.value);layout()}
+    layout()
+    if(mode==='grid'){
+      if(!openStack){
+        const list=getLang()==='ru'?['Работы','Недавние','Избранное','Коллекции','Примеры','Восстановленные','Версии']:['Works','Recent','Favourites','Collections','Examples','Recovered','Versions']
+        list.forEach((name,i)=>nav.append(h('button',{text:name,class:i===filter?'sel':'',onclick:()=>{filter=i;selected.clear();render()}})))
+      }
+      nav.append(h('span',{class:'layn-space'}),range,h('button',{icon:'grid',title:tr('Сетка','Grid'),onclick:()=>{localStorage.setItem('layn.cards','grid');layout()}}),h('button',{icon:'list',title:tr('Список','List'),onclick:()=>{localStorage.setItem('layn.cards','rows');layout()}}))
+    }
+    root.replaceChildren(bar,nav,grid)
     renderGrid()
   }
 
@@ -570,7 +617,16 @@ export function installGallery(app: App, ui: UIContext): void {
     }
     let entries: Entry[]
     if (openStack) entries = store.stackItems(openStack).map((item) => ({ kind: 'item', item }) as Entry)
-    else entries = rootEntries()
+    else {
+      entries=rootEntries()
+      if(filter===1||filter===4||filter===2||filter===5||filter===6){
+        entries=store.items.filter(i=>!i.deleted&&i.name.toLowerCase().includes(query.trim().toLowerCase())&&(filter===2?starred(i.id):filter===4?i.sample:filter===5?i.recovered:filter===6?i.versionOf:!i.sample&&!i.versionOf)).sort((a,b)=>b.modified-a.modified).map(item=>({kind:'item',item}))
+        if(filter===2)entries.push(...rootEntries().filter(e=>e.kind==='stack'&&starred(e.stack.id)))
+        if(filter===1)entries=entries.slice(0,24)
+      }
+      else entries=entries.filter(e=>e.kind==='stack'||filter!==3&&!e.item.sample&&!e.item.versionOf)
+      entries.sort((a,b)=>Number(pinned(idOf(b)))-Number(pinned(idOf(a))))
+    }
     if (!entries.length) {
       grid.append(h('div', { class: 'bw-g-empty', text: query ? t('gallery.empty.noMatch') : t('gallery.empty.none') }))
       return
