@@ -36,7 +36,7 @@ writeFileSync(
 )
 const layers = [0, 1, 2].map((i) => {
   const file = join(dir, 'ink' + i + '.png')
-  if (!existsSync(file) || !preview || process.argv.includes('--ink')) writeFileSync(file, ink(i))
+  writeFileSync(file, ink(i))
   return res(file, 'ink' + i)
 })
 if (!preview) {

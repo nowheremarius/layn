@@ -1,7 +1,6 @@
 import { deflateSync } from 'node:zlib'
 
-// Sweep individual bristles through three connected cubic curves. The back
-// of the brush deposits less paint as it turns through the middle fold.
+// Render the three animated passes at twice the window resolution.
 export function ink(segment) {
   let seed = 89403
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -26,70 +25,95 @@ export function ink(segment) {
         pixels[k + 3] = Math.round(255 * sum)
       }
   }
-  {
-    for (let n = 0; n < 1790; n++) {
-      const s = rand(),
-        a = s * 2 - 1,
-        edge = Math.abs(a)
-      const u = s + (rand() - 0.5) * 0.08 + Math.sin(40 * s) * 0.012
-      const drift = 2 * Math.sin(u * 48) + 2 * Math.cos(u * 89) + rand() * 5
-      const dry = Math.pow(edge, 6) * (rand() - 0.5) * 68
-      const points = [
-        [
-          965,
-          57 + 97 * u + dry,
-          721 + 75 * u,
-          79 + 76 * u + drift + dry,
-          511 + 76 * u + dry * 0.48,
-          157 + 65 * u + drift,
-          608 - 7 * u,
-          306 - 27 * u
-        ],
-        [
-          608 - 14 * u,
-          305 - 72 * u,
-          653,
-          340 - 70 * u + drift,
-          840 - 27 * u,
-          337 - 74 * u + drift,
-          789 + 69 * u,
-          365 - 63 * u + dry * 0.22
-        ],
-        [
-          789 + 69 * u,
-          365 - 63 * u - 14 * Math.sin(Math.PI * u),
-          743 + 250 * u + dry,
-          406 + 24 * u + drift,
-          412 + 228 * u + dry,
-          415 + 115 * u + drift + dry,
-          302 + 325 * u,
-          640
-        ]
-      ][segment]
-      const gap = 0.5 + 0.5 * Math.sin(87 * s + 2 * Math.cos(54 * s))
-      const weight = (rand() * 0.84 + 0.16) * (1 - 0.67 * Math.pow(edge, 5)) * (0.55 + 0.45 * gap)
-      const radius = 0.62 + rand() * 1.55
-      const pigment = (segment === 1 ? 119 : 248) + (rand() - 0.5) * 28 - 10 * gap
-      const phase = rand() * 6.28,
-        speed = 5 + rand() * 40
-      const from = segment === 0 && s < 0.18 ? Math.pow(rand(), 0.35) * 0.48 : 0
-      const end = segment === 2 ? 1 : 1 - rand() * 0.038
-      for (let t = from; t < end; t += 0.00125) {
-        if (rand() > weight * 1.46) continue
-        const v = 1 - t,
-          noise = Math.sin(phase + t * speed) * 1.95 + rand() * 1.68
-        const axis = (k) =>
-          2 *
-          (v * v * v * points[k] +
-            3 * v * v * t * points[k + 2] +
-            3 * v * t * t * points[k + 4] +
-            t * t * t * points[k + 6])
-        const alpha = segment === 1 ? 0.092 : 0.47
-        const shade = segment === 1 ? 64 * Math.sin(t * Math.PI) : 0
-        dab(axis(0) + noise, axis(1) + noise, radius, pigment + shade, alpha * weight)
+  // Bundles share a pressure curve, but each hair skips over the paper
+  // independently. The tips fan apart and run out of paint at different times.
+  const middle = segment === 1
+  const bundles = middle ? 82 : 178
+  for (let b = 0; b < bundles; b++) {
+    const s = rand()
+    const fringe = b % 4 === 0
+    const tuft = segment === 0 && b % 5 === 0
+    const base = fringe ? (rand() < 0.5 ? -rand() * 0.105 : 1 + rand() * 0.098) : s
+    const bend = (rand() - 0.5) * (fringe ? 51 : 23)
+    const vshift = (rand() - 0.5) * 16
+    const load = fringe ? 0.46 : 0.22 + 0.71 * rand()
+    const phase = rand() * 6.28,
+      speed = 11 + rand() * 18
+    const spread = rand() * 4 + 1
+    const tint = 249 - 14 * rand()
+    const lift = rand()
+    const hairs = fringe ? 5 : 5 + Math.floor(rand() * (segment === 2 ? 14 : 9))
+    for (let n = 0; n < hairs; n++) {
+      const u = base + (rand() - 0.5) * 0.046
+      const dx = (rand() - 0.5) * spread
+      const dy = (rand() - 0.5) * spread
+      const fan = bend + dx
+      const points = tuft
+        ? [756 + fan, 65 + u * 54, 687 + fan, 82 + u * 36, 524 + u * 30, 155 + u * 34 + fan, 609 + dx, 301 + dy]
+        : [
+            [965, 82 + 78 * u + vshift, 738 + fan, 99 + 76 * u, 495 + 78 * u + fan, 151 + 76 * u, 609 + dx, 301 + dy],
+            [
+              610 - 16 * u + dx,
+              301 - 81 * u,
+              639 + fan,
+              334 - 72 * u,
+              822 + fan,
+              334 - 69 * u,
+              791 + 29 * u,
+              366 - 58 * u + dy
+            ],
+            [
+              716 + fan,
+              255 + vshift + 6 * u,
+              1010 - 65 * u + fan,
+              352 - 48 * u,
+              436 + 512 * u + fan,
+              363 + 96 * u,
+              302 + 260 * u,
+              642
+            ]
+          ][segment]
+      const radius = 0.78 + rand() * (fringe ? 0.66 : 1.04)
+      const pigment = tint + rand() * 17
+      const seed = rand() * 6.28
+      const start = tuft
+        ? lift * 0.49 + rand() * 0.13
+        : segment === 2
+          ? 0.003 + lift * 0.069
+          : fringe
+            ? rand() * 0.5
+            : 0
+      const end = segment === 2 ? 1 : 1 - (fringe ? rand() * 0.3 : lift * 0.06 + rand() * 0.048)
+      const axis = (k, t, v) =>
+        2 *
+        (v * v * v * points[k] +
+          3 * v * v * t * points[k + 2] +
+          3 * v * t * t * points[k + 4] +
+          t * t * t * points[k + 6])
+      let wet = rand()
+      for (let t = start; t < end; t += segment === 2 ? 0.0008 : 0.0012) {
+        if (rand() < 0.028) wet = rand()
+        const v = 1 - t
+        const grain = Math.sin(t * speed + phase) * 2 + Math.sin(61 * t + seed) * 0.8 + (rand() - 0.5) * 1.5
+        const taper = Math.min(1, (t - start) * 20, (end - t) * 28)
+        const power = load * (0.12 + 0.88 * wet) * taper
+        if (rand() > power * (middle ? 1.1 : 1.4)) continue
+        const x = axis(0, t, v) + dx + grain
+        const y = axis(1, t, v) + dy + grain
+        dab(x, y, radius, pigment, (middle ? 0.166 : 0.88) * Math.sqrt(power))
       }
     }
   }
+
+  // Let the tooth of the paper break through clusters of neighbouring hairs.
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = stride * y + 1 + 4 * x
+      if (!pixels[k + 3]) continue
+      const tooth = rand() * rand()
+      const cut = 1 - (middle ? 0.74 : 0.35) * tooth * tooth
+      pixels[k + 3] *= cut
+    }
   const int = (x) => {
     const b = Buffer.alloc(4)
     b.writeUInt32BE(x)
