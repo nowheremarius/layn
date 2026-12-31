@@ -59,6 +59,8 @@ export const DEFAULT_LAYER_PROPS: LayerProps = {
 const PROP_KEYS = Object.keys(DEFAULT_LAYER_PROPS) as (keyof LayerProps)[]
 
 export class Layer implements LayerProps {
+  /** Present only for editable vector layers. Pixels are a compositing cache. */
+  vector?: import('../features/vector/geometry').Line[]
   name!: string
   visible!: boolean
   opacity!: number

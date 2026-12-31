@@ -167,6 +167,7 @@ export function renderLayerPanel(body: HTMLElement, ctx: UIContext): () => void 
       'div',
       { class: 'lp-top' },
       btn(icon('plus', 16), t('layers.panel.newLayer'), act.newLayer),
+      btn('◇',tr('Новый векторный слой','New vector layer'),()=>app.events.emit('newVector', undefined),'lp-btn vector-add'),
       btn(icon('ungroup',16),t('layers.panel.group'),act.newGroup),
       btn(icon('frame',16),t('layers.options.addMask'),()=>act.addMask('white')),
       btn(icon('copy',16),t('core.common.duplicate'),()=>act.duplicate(doc.activeId)),
@@ -249,6 +250,7 @@ export function renderLayerPanel(body: HTMLElement, ctx: UIContext): () => void 
       startRename(name, l)
     })
     const sub = h('div', { class: 'sub' })
+    if(l.vector)sub.append(h('span',{class:'flag',text:tr('Вектор','Vector')+' · '+l.vector.length}))
     if (l.blendMode !== 'normal' && !(l.isGroup && l.passThrough)) sub.append(h('span', { text: blendLabel(l.blendMode) }))
     if (l.opacity < 0.995) sub.append(h('span', { text: Math.round(l.opacity * 100) + '%' }))
     if (l.isGroup && l.passThrough && !l.langSet) sub.append(h('span', { text: t('layers.panel.passThrough') }))

@@ -1,4 +1,5 @@
 import type { App } from '../app/app'
+import * as vector from './vector'
 import * as brushes from './brushes'
 import * as layers from './layers'
 import * as color from './color'
@@ -15,7 +16,7 @@ import * as infinite from './infinite'
 import * as frame from './frame'
 import * as langvariants from './langvariants'
 
-const modules = { brushes, layers, color, adjustments, selectxform, smartselect, guides, animio, profiles, psdimport, interface: interfaceFeat, tutorial, infinite, frame, langvariants }
+const modules = { brushes, layers, color, adjustments, selectxform, smartselect, guides, animio, profiles, psdimport, interface: interfaceFeat, tutorial, infinite, frame, langvariants, vector }
 
 export function installFeatures(app: App, ui: unknown): void {
   for (const [name, m] of Object.entries(modules)) {

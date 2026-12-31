@@ -33,6 +33,7 @@ export interface ToolOverrideOptions {
 }
 
 export interface AppEvents {
+  newVector: void
   beforeLeave: void
   retired: Document
   tabs: void
@@ -69,6 +70,7 @@ export class App implements ToolHost {
   readonly input: PointerInput
   readonly tools = new Map<string, Tool>()
 
+  vectorTool?: Tool
   private currentTool: Tool | null = null
   private interceptors: { id: string; priority: number; fn: HistoryInterceptor }[] = []
   private override: { tool: Tool; opts: ToolOverrideOptions } | null = null
@@ -287,7 +289,8 @@ export class App implements ToolHost {
 
   // ---------------------------------------------------------------- tools
   private strokeBegin(s: Sample): boolean {
-    const tool = this.override?.tool ?? this.tools.get(this.state.effectiveTool)
+    const layer=this.doc.activeLayer
+    const tool = this.override?.tool ?? (layer?.vector && !layer.editingMask ? this.vectorTool : this.tools.get(this.state.effectiveTool))
     if (!tool) return false
     if (!tool.begin(s, this)) return false
     this.currentTool = tool

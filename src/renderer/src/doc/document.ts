@@ -18,6 +18,7 @@ import { DEFAULT_LANGS, LangDef, validLang } from '../features/langvariants/mode
 export type CommitType =
   | 'new'
   | 'load'
+  | 'vector'
   | 'stroke'
   | 'erase'
   | 'smudge'
@@ -473,6 +474,17 @@ export class Document {
 
   /** Route a command to history, or into the running transaction. */
   pushCommand(cmd: Command): void {
+    // A destructive pixel edit bakes the affected vector layer. Keep the
+    // editable source in that very undo step, including within transactions.
+    if(cmd.dirtyRect){
+      for(const id of cmd.layerIds ?? (cmd.layerId ? [cmd.layerId] : [])){
+        const layer=this.getLayer(id)
+        if(!layer?.vector || layer.editingMask)continue
+        const source=layer.vector, pixel=cmd
+        layer.vector=undefined
+        cmd={...pixel,undo:()=>{pixel.undo();layer.vector=source},redo:()=>{pixel.redo();layer.vector=undefined}}
+      }
+    }
     if (this.txn) this.txn.push(cmd)
     else this.history.push(cmd)
   }
@@ -652,6 +664,7 @@ export class Document {
             this.gpu.blit(o.mask, full, nl.mask, 0, 0)
           }
         }
+        if (o.vector) nl.vector = o.vector.slice()
         map.set(o.id, nl)
         made.push(nl)
       }

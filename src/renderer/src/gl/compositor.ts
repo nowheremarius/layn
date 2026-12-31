@@ -44,6 +44,10 @@ const NO_PASS: PassOpts = { opacity: 0, blend: 0, mask: null, maskOn: false, mas
  * nesting depth). Used by the Compositor for the screen composite and by merge/flatten ops.
  */
 export class StackRenderer {
+  // The last input texture is still alive when the top layer has been
+  // composed. The viewport can draw that layer at screen resolution without
+  // altering the document composite used by exports and time-lapse.
+  beforeTop?: {layer:Layer;texture:WebGLTexture}
   private P: Surface[][] = []
   private G: Surface[] = []
   /** infinite canvas: while set, layers are read from this tile of their TileStore and buffers are TILE-sized */
@@ -96,6 +100,7 @@ export class StackRenderer {
   dispose(): void {
     for (const r of this.P) r?.forEach((s) => s?.dispose())
     this.G.forEach((s) => s?.dispose())
+    this.beforeTop=undefined
     this.P = []
     this.G = []
   }
@@ -141,6 +146,7 @@ export class StackRenderer {
 
   private composeList(sibs: Layer[], back: Ref, depth: number, dest: Surface, rect: Rect | null, live: LiveStroke | null): Ref {
     const ops = this.buildOps(sibs)
+    if(depth===0)this.beforeTop=undefined
     let cur = back
     if (!ops.length) {
       // copy the backdrop through (opacity 0 pass)
@@ -149,6 +155,11 @@ export class StackRenderer {
     }
     for (let i = 0; i < ops.length; i++) {
       const target = i === ops.length - 1 ? dest : this.pick(depth, cur)
+      if(depth===0 && i===ops.length-1 && this.tileKey===null){
+        const {layer,clip,ghost}=ops[i]
+        if(layer.vector && !clip && !ghost && !layer.mask && layer.blendMode==='normal' && !live)
+          this.beforeTop={layer,texture:cur.tex}
+      }
       this.doOp(ops[i], cur, target, depth, rect, live)
       cur = { tex: target.tex, surf: target }
     }
@@ -344,11 +355,14 @@ export class Compositor {
     this.renderer.render(this.rootProvider ? this.rootProvider(roots) : roots, this.composite, live, rect)
   }
 
+  vectorDisplay?: (top?:Layer)=>boolean
   /** Draw the composite to the default framebuffer. */
   present(view: View, cssW: number, cssH: number, dpr: number): void {
     const gpu = this.gpu
     const gl = gpu.gl
     const doc = this.doc
+    const top=this.rootProvider || doc.isInfinite ? undefined : this.renderer.beforeTop
+    const vector=this.vectorDisplay?.(top?.layer)
     if (doc.isInfinite) return this.inf.present(view, cssW, cssH)
     const W = gpu.canvas.width
     const H = gpu.canvas.height
@@ -356,7 +370,7 @@ export class Compositor {
     gpu.bindTarget(null, null)
     gl.viewport(0, 0, W, H)
     gl.disable(gl.BLEND)
-    gpu.bindTex(0, this.composite.tex)
+    gpu.bindTex(0, vector && top ? top.texture : this.composite.tex)
     const sx = W / cssW
     p.i('uTex', 0)
       .v2('uDoc', doc.width, doc.height)
