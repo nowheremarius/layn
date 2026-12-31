@@ -4,7 +4,7 @@ English · [Русский](README.ru.md)
 
 Layn is a free drawing app for Windows 10 and 11 (x64). You can paint with a pen or mouse, animate a drawing frame by frame and record your painting process. Switch between English and Russian in Settings.
 
-[Download the installer](https://github.com/nowheremarius/layn/releases/download/v1.4.0/Layn-Setup-1.4.0.exe) · [Download Portable](https://github.com/nowheremarius/layn/releases/download/v1.4.0/Layn-Portable-1.4.0.exe) · [Layn 1.4.0](https://github.com/nowheremarius/layn/releases/tag/v1.4.0)
+[Download the installer](https://github.com/nowheremarius/layn/releases/download/v1.4.1/Layn-Setup-1.4.1.exe) · [Download Portable](https://github.com/nowheremarius/layn/releases/download/v1.4.1/Layn-Portable-1.4.1.exe) · [Layn 1.4.1](https://github.com/nowheremarius/layn/releases/tag/v1.4.1)
 
 Layn checks for updates at startup. Choose **Update** to save your work and restart with the new version, or **Cancel** to keep drawing.
 
