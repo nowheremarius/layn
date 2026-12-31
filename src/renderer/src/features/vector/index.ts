@@ -256,8 +256,27 @@ export function install(app: App, context: unknown) {
   function settings(body: HTMLElement, close: () => void) {
     const layer = bound,
       index = selected
-    const panel = h('div', { class: 'vec-form' })
-    body.append(panel)
+    const tabs = h('div', { class: 'vec-tabs' })
+    body.append(tabs)
+    let panel!: HTMLElement
+    function section(name: string) {
+      const page = h('div', { class: 'vec-form' })
+      const button = h(
+        'button',
+        {
+          onclick: () => {
+            for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab === button))
+            for (const child of body.querySelectorAll<HTMLElement>('.vec-form')) child.hidden = child !== page
+          }
+        },
+        name
+      )
+      page.hidden = !!tabs.childElementCount
+      button.setAttribute('aria-pressed', String(!page.hidden))
+      tabs.append(button)
+      body.append(page)
+      panel = page
+    }
     function line() {
       return layer === active() && index === selected ? chosen() : undefined
     }
@@ -322,19 +341,13 @@ export function install(app: App, context: unknown) {
       }
       const color = h('input', { type: 'color', value: l.color })
       color.onchange = () => update({ color: color.value })
-      panel.append(h('div', { class: 'vec-pair' }, preset, color))
-      panel.append(
-        h(
-          'div',
-          { class: 'vec-note' },
-          tr(
-            'Векторное перо использует форму, нажим и кончики кисти без растрового зерна.',
-            'The vector nib uses brush shape, pressure and taper without raster grain.'
-          )
-        )
+      body.append(h('div', { class: 'vec-pair' }, preset, color))
+      preset.title = tr(
+        'Форма и нажим кисти без растрового зерна',
+        'Brush shape and pressure without raster grain'
       )
       if (mode === 'nodes' && l.points[node]) {
-        panel.append(h('strong', {}, tr('Узел ', 'Node ') + String(node + 1)))
+        section(tr('Узел ', 'Node ') + String(node + 1))
         const point = (patch: Partial<Knot>) => {
           const v = line()
           if (v) update({ points: v.points.map((p, i) => (i === node ? { ...p, ...patch } : p)) })
@@ -363,7 +376,8 @@ export function install(app: App, context: unknown) {
         )
         panel.append(remove)
       }
-      panel.append(h('strong', {}, tr('Штрих', 'Stroke')))
+      section(tr('Штрих', 'Stroke'))
+      const stroke = panel
       field(tr('Размер, px', 'Size, px'), +l.size.toFixed(1), 0.1, 4096, (v) => update({ size: v }), 0.1)
       for (const [key, name] of [
         ['smooth', 'StreamLine'],
@@ -373,9 +387,12 @@ export function install(app: App, context: unknown) {
         ['end', tr('Конец', 'End taper')],
         ['taper', tr('Сужение', 'Taper depth')],
         ['roundness', tr('Округлость', 'Roundness')]
-      ] as const)
+      ] as const) {
+        if (key === 'start') section(tr('Перо', 'Nib'))
         field(name, Math.round(l[key] * 100), key === 'roundness' ? 5 : 0, 100, (v) => update({ [key]: v / 100 }))
+      }
       field(tr('Угол, °', 'Angle, °'), Math.round(l.angle), -360, 360, (v) => update({ angle: v }))
+      panel = stroke
       field(tr('Масштаб, %', 'Scale, %'), 100, 1, 1000, (v) => {
         const lineNow = line()
         if (!lineNow) return
@@ -405,6 +422,8 @@ export function install(app: App, context: unknown) {
         )
       )
     }
+    section(tr('Слой', 'Layer'))
+    tabs.hidden = tabs.childElementCount === 1
     field(tr('Зазор, px', 'Gap, px'), gap, 1, 100, (v) => (gap = v))
     panel.append(
       h(
@@ -452,7 +471,7 @@ export function install(app: App, context: unknown) {
       [
         'nodes',
         tr('Узлы', 'Nodes'),
-        tr('Перетащите узел или нажмите на линию для вставки', 'Drag a node or click the path to insert one')
+        tr('Двигайте узлы или нажмите на линию', 'Drag a node or click the path to insert one')
       ],
       ['move', tr('Сдвиг', 'Move'), tr('Перетащите штрих', 'Drag a stroke')],
       ['cut', tr('Ластик', 'Trim'), tr('Нажмите между пересечениями', 'Click between intersections')],
@@ -463,7 +482,11 @@ export function install(app: App, context: unknown) {
       ]
     ]
     const modes = labels.map(([key, name, title]) =>
-      h('button', { class: mode === key ? 'active' : '', title, 'data-mode': key, onclick: () => applyMode(key) }, name)
+      h(
+        'button',
+        { class: mode === key ? 'active' : '', title, 'data-mode': key, onclick: () => applyMode(key) },
+        name
+      )
     )
     const props = h(
       'button',
@@ -493,7 +516,7 @@ export function install(app: App, context: unknown) {
       h('strong', {}, '◇ ' + tr('Вектор', 'Vector')),
       ...modes,
       props,
-      h('span', { class: 'vec-hint' }, labels.find((x) => x[0] === mode)![2]),
+      h('span', { class: 'vec-hint', title: labels.find((x) => x[0] === mode)![2] }, labels.find((x) => x[0] === mode)![2]),
       exp
     )
   }
@@ -670,7 +693,9 @@ export function install(app: App, context: unknown) {
         dy = p.y - origin.y
       draft = {
         ...source,
-        points: source.points.map((q, i) => (mode === 'move' || i === node ? { ...q, x: q.x + dx, y: q.y + dy } : q))
+        points: source.points.map((q, i) =>
+          mode === 'move' || i === node ? { ...q, x: q.x + dx, y: q.y + dy } : q
+        )
       }
     }
     invalidate()

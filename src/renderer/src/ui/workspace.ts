@@ -547,13 +547,14 @@ export function installWorkspace(ctx: UIContext) {
               type: 'search',
               placeholder: label('Команда или кисть', 'Command or brush')
             })
-            const list = h('div')
+            const list = h('div', { class: 'cmd-matches' })
             const items = listActions()
               .filter((a) => a.run)
               .map((a) => ({ id: a.id, name: actionLabel(a), cat: actionCategory(a) }))
             const update = () => {
               const needle = search.value.trim().toLowerCase()
               list.replaceChildren()
+              list.scrollTop = 0
               for (const a of items.filter((a) => (a.name + ' ' + a.cat).toLowerCase().includes(needle)).slice(0, 80)) {
                 const row = button(
                   a.cat,
@@ -568,7 +569,11 @@ export function installWorkspace(ctx: UIContext) {
                 list.append(row)
               }
             }
-            search.oninput = update
+            const empty = h('div', { class: 'empty', text: label('Ничего не найдено', 'No commands found') })
+            search.oninput = () => {
+              update()
+              if (!list.childElementCount) list.append(empty)
+            }
             search.onkeydown = (e) => {
               if (e.key === 'Enter') list.querySelector('button')?.click()
             }

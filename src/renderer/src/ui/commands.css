@@ -1,0 +1,237 @@
+#app .topbar {
+  padding-left: 0;
+}
+#app .tb-left .layn-brand {
+  width: 86px;
+  height: 30px;
+  margin: 0 6px 0 0;
+  background-position: center calc(50% + 2px);
+  background-size: 52px auto;
+  border: 0;
+  position: relative;
+}
+#app .layn-brand::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--line);
+}
+#app .tb-left .tb-btn {
+  min-height: 30px;
+  padding-block: 5px;
+  border-radius: 7px;
+  line-height: 18px;
+}
+#app .tb-left .tb-btn.active {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+}
+@media (max-width: 900px) {
+  #app .tb-left .layn-brand {
+    width: 63px;
+    background-size: 43px auto;
+    margin: 0;
+  }
+  #app .tb-left .tb-btn {
+    padding-inline: 6px !important;
+  }
+}
+body .popover[data-panel^='menu-'] {
+  overflow: hidden;
+  background: var(--panel);
+  backdrop-filter: none;
+  border-radius: 14px;
+  box-shadow:
+    0 10px 32px #0004,
+    0 1px 5px #0002;
+  font-size: var(--ui-font, 13px);
+}
+.popover[data-panel^='menu-'] .pop-body {
+  padding: 0;
+}
+.cmd-root {
+  display: flex;
+  flex-direction: column;
+  max-height: min(480px, calc(100vh - 74px));
+  color: var(--text);
+}
+.cmd-root [hidden] {
+  display: none !important;
+}
+.cmd-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  min-height: 44px;
+  color: var(--dim);
+  border-bottom: 1px solid var(--line);
+}
+.cmd-search .layn-search {
+  position: static;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  padding: 7px 0;
+  outline: none;
+}
+.cmd-search:focus-within {
+  color: var(--accent);
+}
+.cmd-search input::placeholder {
+  color: var(--dim);
+}
+.cmd-content {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+}
+.cmd-content,
+.cmd-results,
+.cmd-list,
+.cmd-content nav {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.cmd-content > div {
+  min-width: 0;
+  padding: 7px;
+}
+.cmd-content > div + div {
+  border-left: 1px solid var(--line);
+}
+.cmd-content strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--accent);
+  padding: 6px 9px;
+}
+.cmd-content section + section:not(.cmd-list section) {
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+  padding-top: 5px;
+}
+body .popover .cmd-root .menu-item,
+.cmd-content nav button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  min-height: 31px;
+  padding: 5px 9px;
+  font: inherit;
+  line-height: 18px;
+  border: 0;
+  border-radius: 7px;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+body .popover .cmd-root .menu-item:hover:not(:disabled),
+.cmd-content nav button:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+body .popover .cmd-root .menu-item:disabled {
+  opacity: 0.55;
+  color: var(--dim);
+  cursor: default;
+}
+.cmd-root .kbd {
+  color: var(--dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.cmd-content:has(nav) {
+  grid-template-columns: 166px minmax(0, 1fr);
+  height: 366px;
+  overflow: hidden;
+}
+.cmd-content nav {
+  padding: 8px;
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  border-right: 1px solid var(--line);
+}
+.cmd-content nav button {
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 31px;
+}
+.cmd-content nav button[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.cmd-results,
+.popover[data-panel='menu-gallery'] .cmd-root {
+  padding: 7px;
+  overflow: auto;
+}
+.cmd-results {
+  height: 320px;
+}
+.cmd-results .empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--dim);
+}
+@media (max-height: 560px) {
+  body .popover .cmd-root .menu-item,
+  .cmd-content nav button {
+    min-height: 27px;
+    padding-block: 4px;
+  }
+  .cmd-content:has(nav) {
+    height: 320px;
+  }
+  .cmd-search {
+    min-height: 36px;
+  }
+}
+@media (max-width: 540px) {
+  .cmd-content:not(:has(nav)) {
+    grid-template-columns: 1fr;
+  }
+}
+html.tablet .cmd-root button {
+  min-height: 38px !important;
+}
+body .popover:is([data-panel='commands'], [data-panel='history'], [data-panel='vector-properties']) {
+  background: var(--panel);
+  backdrop-filter: none;
+}
+body .popover[data-panel='commands'] .cmd-matches {
+  max-height: min(320px, calc(100vh - 156px));
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+body .popover[data-panel='history'] .pop-title {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+body .popover:is([data-panel='commands'], [data-panel='history']) .menu-item {
+  padding: 7px 9px;
+  gap: 8px;
+  align-items: center;
+}
+.cmd-matches .empty {
+  color: var(--dim);
+  text-align: center;
+  padding: 16px;
+}
+body .cmd-root .cmd-search input:focus-visible {
+  outline: none;
+}
+.cmd-search:focus-within {
+  box-shadow: inset 0 -1px var(--accent);
+}

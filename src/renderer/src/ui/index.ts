@@ -1,3 +1,4 @@
+import { commandMenu } from './commands'
 import { galleryRef } from '../features/color/galleryRef'
 import type { App } from '../app/app'
 import { hsvToRgb, rgbToHex, ToolId } from '../app/state'
@@ -11,9 +12,9 @@ import { h, icon } from './dom'
 import { showNewDocumentDialog } from './newDocDialog'
 import { renderLayerPanel } from './layerPanel'
 import { PopoverHost } from './popover'
-import { MenuId, MenuItem, UIContext, isTopTabActive, menuEvents, menuItemParts, menus, panels, registerMenuItem, registerPanel, topTabEvents, topTabs } from './registry'
+import { MenuId, MenuItem, UIContext, isTopTabActive, menus, panels, registerMenuItem, registerPanel, topTabEvents, topTabs } from './registry'
 import { buildSidebar } from './sidebar'
-import { getLang, onLangChange, t, tk } from '../i18n'
+import { onLangChange, t, tk } from '../i18n'
 
 const MENU_IDS: MenuId[] = ['gallery', 'actions', 'adjustments', 'selection', 'transform']
 
@@ -82,54 +83,9 @@ export function buildUI(app: App, root: HTMLElement): UIContext {
           if (id === 'adjustments') {
             for (const f of listFilters()) if (!items.some((i) => i.id === 'filter:' + f.id)) items.push({ id: 'filter:' + f.id, label: () => filterName(f), run: () => void applyFilter(app.doc, f.id) })
           }
-          // Actions is long: gather 'Group: item' entries under one small heading each
-          const groupOf = (it: MenuItem): string => (id === 'actions' ? menuItemParts(it).group : '')
-          if (id === 'actions') {
-            const out: MenuItem[] = []
-            items.forEach((it, i) => {
-              const g = groupOf(it)
-              if (!g) out.push(it)
-              else if (items.findIndex((x) => groupOf(x) === g) === i) out.push(...items.filter((x) => groupOf(x) === g))
-            })
-            items.splice(0, items.length, ...out)
-          }
-          let lastGroup = ''
-          for (const it of items) {
-            const g = groupOf(it)
-            if (g !== lastGroup) {
-              body.append(g ? h('div', { class: 'menu-group', text: tk('ui.menu.group.' + g) }) : h('div', { class: 'sep' }))
-              lastGroup = g
-            } else if (it.separator && !g) body.append(h('div', { class: 'sep' }))
-            body.append(
-              h(
-                'button',
-                {
-                  class: 'menu-item',
-                  disabled: !!it.disabled || !it.run,
-                  onclick: () => {
-                    close()
-                    menuEvents.emit('run', { menu: id, id: it.id })
-                    void it.run?.(ctx)
-                  }
-                },
-                h('span', { text: menuItemParts(it).text }),
-                (sc(it) ? h('span', { class: 'kbd', text: sc(it) }) : null)
-              )
-            )
-          }
-          if(items.length > 14){
-            const search=h('input',{type:'search',class:'layn-search',placeholder:getLang()==='ru'?'Найти команду':'Find a command'})
-            const rows=Array.from(body.children) as HTMLElement[]
-            search.oninput=()=>{
-              const text=search.value.trim().toLowerCase()
-              for(const row of rows)row.style.display=!text || (row.matches('.menu-item') && row.textContent?.toLowerCase().includes(text))?'':'none'
-              body.parentElement!.scrollTop=0
-            }
-            body.prepend(search)
-          }
-          if (!items.length) body.append(h('div', { class: 'empty', text: tk('ui.menu.empty') }))
+          commandMenu(body, close, ctx, id, items, sc)
         },
-        { align: 'left', width: id==='actions'?320:268 }
+        { align: 'left', width: id === 'gallery' ? 294 : id === 'actions' ? 502 : 556 }
       )
     )
     left.append(b)

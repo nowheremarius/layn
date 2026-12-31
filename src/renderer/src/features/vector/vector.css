@@ -125,3 +125,44 @@ html:root.has-vector.multi-doc:not(.ui-hidden) {
     padding-inline: 6px;
   }
 }
+
+.vec-form[hidden] {
+  display: none;
+}
+.vec-tabs:not([hidden]) {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--bg);
+  border-radius: 9px;
+}
+.vec-tabs button {
+  flex: 1;
+  background: transparent;
+  color: var(--dim);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 6px 2px;
+  font: inherit;
+}
+.vec-tabs button:hover {
+  color: var(--text);
+}
+.vec-tabs button[aria-pressed='true'] {
+  background: var(--panel2);
+  color: var(--accent);
+}
+.vec-tabs + .vec-pair select { flex: 1; }
+.vec-tabs + .vec-pair {
+  margin: 10px 5px 6px;
+}
+.vec-form {
+  gap: 7px;
+}
+.vec-form label {
+  grid-template-columns: 119px minmax(44px, 1fr) 64px;
+}
+.vec-form input[type='number'] {
+  height: 28px;
+}

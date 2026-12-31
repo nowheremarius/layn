@@ -29,6 +29,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Attrs, 
 }
 
 const ICONS: Record<string, string> = {
+  search: '<circle cx="10" cy="10" r="6.8"/><path d="M15 15l6 6"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
   brush: '<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8l-3.4-3.4z"/><path d="M7.6 12.4C5 12.6 4 14 4 16c0 2-1 3-2 3.5 3 1 8 .5 9-3.5"/>',

@@ -77,10 +77,13 @@ export class PopoverHost {
     const left = bounds
       ? (bounds.left < innerWidth/2 ? bounds.right + 8 : bounds.left - w - 8)
       : (opts.align === 'right' ? r.right - w : r.left)
+    const above = anchor.closest('.layn-foot') && r.top > innerHeight / 2
     const top = bounds ? Math.min(118, innerHeight * 0.16) : Math.min(r.bottom + 8, innerHeight * 0.58)
     this.el.style.left = Math.max(8, Math.min(innerWidth - w - 8, left)) + 'px'
-    this.el.style.top = top + 'px'
-    this.el.style.maxHeight = Math.max(90, innerHeight - top - 12) + 'px'
+    this.el.style.top = above ? 'auto' : top + 'px'
+    this.el.style.bottom = above ? innerHeight - r.top + 8 + 'px' : 'auto'
+    const available = above ? Math.min(420, r.top - 20) : innerHeight - top - 12
+    this.el.style.maxHeight = Math.max(90, available) + 'px'
     this.el.scrollTop = 0
     anchor.classList.add('active')
   }
