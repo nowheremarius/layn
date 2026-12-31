@@ -1,3 +1,4 @@
+import { openStudio } from './studio'
 import type { App } from '../../app/app'
 import { registerAction } from '../../input/actions'
 import { t, tk } from '../../i18n'
@@ -24,6 +25,7 @@ export * as gallery from './gallery'
 export function install(app: App, ui: unknown): void {
   const ctx = ui as UIContext
   ensureColorStyles()
+  registerMenuItem('actions',{id:'layn-color',label:()=> 'Layn Color',run:()=>openStudio(app)})
   shared.app = app
   const eye = (shared.eyedropper = new Eyedropper(app))
   app.input.hooks.eyedrop = eye.hook

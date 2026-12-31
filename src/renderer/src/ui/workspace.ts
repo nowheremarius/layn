@@ -1,3 +1,4 @@
+import { openStudio } from '../features/color/studio'
 import { field, geometry, sample, position } from './picker'
 import { openPrefs } from '../features/interface/prefsDialog'
 import { modeSelect } from '../features/interface/strokeSettings'
@@ -661,6 +662,9 @@ function colorWheel(ctx: UIContext, body: HTMLElement) {
     },
     '☆'
   )
+  const studio = button('Layn Color', () => openStudio(ctx.app), '◉')
+  studio.className = 'color-launch'
+  body.previousElementSibling!.insertBefore(studio, mini)
   body.previousElementSibling!.insertBefore(pin, mini)
   body.append(wheel, controls, swatches)
   const commit = (str: string) => {
@@ -697,7 +701,8 @@ function colorWheel(ctx: UIContext, body: HTMLElement) {
     channels.forEach((f, i) => (f.value = String(Math.round(st.rgb[i] * 255))))
     secondary.style.background = rgbToHex(st.secondaryRgb)
     const pinned = (localStorage.getItem(palette()) || '').split(',').filter(Boolean)
-    const shades = [
+    studio.classList.toggle('active', !!st.lockedColors.length)
+    const shades = st.lockedColors.length ? st.lockedColors.slice(0,8) : [
       ...new Set([
         ...pinned,
         ...st.recentColors,

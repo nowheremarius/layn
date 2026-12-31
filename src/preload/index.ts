@@ -7,6 +7,7 @@ import './scratch'
 webFrame.setVisualZoomLevelLimits(1, 1)
 
 const api = {
+  swop: (): Promise<Uint8Array | null> => ipcRenderer.invoke('color:swop'),
   saveFile: (opts: { defaultName: string; filters: { name: string; extensions: string[] }[]; data: Uint8Array }): Promise<string | null> =>
     ipcRenderer.invoke('file:save', opts),
   openFile: (opts: { filters: { name: string; extensions: string[] }[] }): Promise<{ path: string; data: Uint8Array } | null> =>

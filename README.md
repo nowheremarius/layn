@@ -4,7 +4,7 @@ English · [Русский](README.ru.md)
 
 Layn is a free drawing app for Windows 10 and 11 (x64). You can paint with a pen or mouse, animate a drawing frame by frame and record your painting process. Switch between English and Russian in Settings.
 
-[Download the installer](https://github.com/nowheremarius/layn/releases/download/v1.2.0/Layn-Setup-1.2.0.exe) · [Download Portable](https://github.com/nowheremarius/layn/releases/download/v1.2.0/Layn-Portable-1.2.0.exe) · [Layn 1.2.0](https://github.com/nowheremarius/layn/releases/tag/v1.2.0)
+[Download the installer](https://github.com/nowheremarius/layn/releases/download/v1.4.0/Layn-Setup-1.4.0.exe) · [Download Portable](https://github.com/nowheremarius/layn/releases/download/v1.4.0/Layn-Portable-1.4.0.exe) · [Layn 1.4.0](https://github.com/nowheremarius/layn/releases/tag/v1.4.0)
 
 Layn checks for updates at startup. Choose **Update** to save your work and restart with the new version, or **Cancel** to keep drawing.
 
@@ -46,6 +46,14 @@ Use two fingers to pan, zoom or rotate the canvas. Tap with two fingers to undo 
 
 ## Colour
 
+Open **Actions > Layn Color** or click ◉ in the colour panel. Drag the header to keep the window next to your drawing.
+
+- Pick a hue and chroma on the **OKLCH** wheel, then adjust lightness. Choose one of six harmony schemes and click **Save palette**.
+- In **Palettes**, build a set by hand or extract up to 24 colours from an image. **Restrict brush to palette** snaps the brush colour to the closest swatch. Texture, opacity and blending can still produce intermediate colours on the canvas.
+- Click **Gradient map** to map the first swatch to shadows and the last to highlights. Adjust the stops before applying the effect.
+- Under **Mix**, set the proportions of up to three paints. A spectral model simulates how pigments mix. Click the result to paint with it.
+- For print, open **CMYK** and load an ICC or ICM profile from your printer or use Windows SWOP if installed. Adjust ink percentages with the sliders. **CMYK TIFF** embeds the selected profile, flattens layers and fills transparency with white. The canvas stays in RGB.
+
 Pick a colour on the wheel, enter numeric values or sample the canvas with the eyedropper. The Harmony panel suggests colours that go with your selection. Save swatches to a palette or import `.swatches` and `.ase` files.
 
 Drag a colour into an outline and keep the pen down to adjust the fill threshold. To keep inks and colour separate, set the line art as a reference layer and fill on a blank layer underneath.
@@ -53,6 +61,10 @@ Drag a colour into an outline and keep the pen down to adjust the fill threshold
 You can assign a profile to a document or convert its colours to another profile. Layn supports sRGB, Display P3 and ICC profile import.
 
 ## Layers
+
+Use **+** for a raster layer or **◇** for a vector layer. Choose **Nodes** to move a point or click the stroke to add one. Open **Properties** to edit pressure and width at the selected point or change the brush, taper, scale and StreamLine for the whole stroke. Vector nibs reproduce brush shape without raster grain.
+
+**Trim** removes the section between intersections. **Join** connects two endpoints. **Close gaps on layer** connects nearby ends in one pass. Save an editable copy in BWK. SVG and PDF include visible vector layers with normal blending and no masks or clipping.
 
 Group, reorder, duplicate, merge or lock layers. Each layer has its own opacity and blend mode. Use a mask to hide part of a drawing, or clip a layer to the shape beneath it. Alpha lock lets you repaint existing marks without changing their edges.
 

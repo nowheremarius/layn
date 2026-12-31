@@ -217,9 +217,9 @@ function labToRgb(L: number, a: number, b: number): [number, number, number] {
   return lin.map((c) => Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055))) as [number, number, number]
 }
 
-// ------------------------------------------------------------------ extraction from an image (median cut)
+// ------------------------------------------------------------------ extraction from an image (range cut)
 /**
- * Extract up to `count` representative colours from straight RGBA8 pixels using median cut.
+ * Extract up to `count` representative colours from straight RGBA8 pixels by splitting colour ranges.
  * Fully transparent pixels are ignored. Results ordered by population (largest first).
  */
 export function extractPalette(rgba: ArrayLike<number>, count = DEFAULT_PALETTE_SIZE, maxSamples = 60000): string[] {
@@ -262,7 +262,11 @@ export function extractPalette(rgba: ArrayLike<number>, count = DEFAULT_PALETTE_
     const box = boxes[bi]
     const { ch } = range(box)
     box.idx.sort((a, b) => px[a * 3 + ch] - px[b * 3 + ch])
-    const mid = box.idx.length >> 1
+    // Keep identical pixels together so a flat background cannot consume several slots.
+    const value = (i: number) => px[box.idx[i] * 3 + ch]
+    const pivot = (value(0) + value(box.idx.length - 1)) / 2
+    let mid = 1
+    while (mid < box.idx.length && value(mid) <= pivot) mid++
     boxes.splice(bi, 1, { idx: box.idx.slice(0, mid) }, { idx: box.idx.slice(mid) })
   }
   boxes = boxes.filter((b) => b.idx.length).sort((a, b) => b.idx.length - a.idx.length)

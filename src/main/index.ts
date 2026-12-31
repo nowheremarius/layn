@@ -247,6 +247,11 @@ ipcMain.handle('file:save', async (_e, opts: { defaultName: string; filters: Ele
   return r.filePath
 })
 
+ipcMain.handle('color:swop', async () => {
+  const file = join(process.env.SystemRoot || 'C:/Windows', 'System32/spool/drivers/color/RSWOP.icm')
+  return existsSync(file) ? new Uint8Array(await readFile(file)) : null
+})
+
 ipcMain.handle('file:open', async (_e, opts: { filters: Electron.FileFilter[] }) => {
   const r = await dialog.showOpenDialog(win!, { title: mt('dialog.open'), properties: ['openFile'], filters: opts.filters })
   if (r.canceled || !r.filePaths[0]) return null

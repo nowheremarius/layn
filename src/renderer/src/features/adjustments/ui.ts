@@ -1,3 +1,4 @@
+import { hexToRgb } from '../../app/state'
 import type { App } from '../../app/app'
 import { docToScreen, gestureStep, screenToDoc } from '../../core/viewTransform'
 import { actionEnv, runAction } from '../../input/actions'
@@ -60,6 +61,12 @@ const unitStr = (u: string | undefined, v: number): string => Math.round(v) + (u
 export class AdjustmentUI {
   session: AdjustmentSession | null = null
   private bar!: HTMLElement
+  private fitPanel = new ResizeObserver(() => {
+    if (!this.panel || !this.bar.isConnected) return
+    const y = Math.ceil(this.bar.getBoundingClientRect().bottom) + 8
+    this.panel.style.top = y + 'px'
+    this.panel.style.maxHeight = 'calc(100vh - ' + (y + 20) + 'px)'
+  })
   private panel: HTMLElement | null = null
   private overlay: HTMLElement
   private valEl: HTMLElement | null = null
@@ -110,7 +117,7 @@ export class AdjustmentUI {
   }
 
   // ------------------------------------------------------------------ open / close
-  open(id: string): void {
+  open(id: string, palette?: string[]): void {
     if (this.session && !this.session.isClosed) this.finish(true)
     const doc = this.app.doc
     const layer = doc.activeLayer
@@ -125,6 +132,10 @@ export class AdjustmentUI {
       this.updateOverlay()
     }
     doc.events.on('layers', this.layersWatch)
+    if (id === 'gradientMap' && palette && palette.length > 1) {
+      s.extra.stops = palette.map((hex, i) => ({ pos: i / (palette.length - 1), color: hexToRgb(hex)! }))
+      s.extraChanged(true)
+    }
     this.buildBar()
     this.buildPanel()
     this.cursorWas = this.app.cursorEl.style.visibility
@@ -149,6 +160,7 @@ export class AdjustmentUI {
   private closeUI(): void {
     this.session = null
     this.app.doc.events.off?.('layers', this.layersWatch)
+    this.fitPanel.disconnect()
     this.bar?.remove()
     this.panel?.remove()
     this.panel = null
@@ -163,6 +175,7 @@ export class AdjustmentUI {
   // ------------------------------------------------------------------ bar
   private buildBar(): void {
     const s = this.session!
+    this.fitPanel.disconnect()
     this.bar?.remove()
     const btn = (label: string, fn: () => void, cls = '', title = ''): HTMLButtonElement => h('button', { class: cls, text: label, title, onclick: fn })
     this.valEl = h('div', { class: 'val' })
@@ -189,6 +202,7 @@ export class AdjustmentUI {
       btn(t('adjustments.ui.apply'), () => this.finish(true), 'apply', 'Enter')
     )
     document.body.append(this.bar)
+    this.fitPanel.observe(this.bar)
   }
 
   private updateVal(): void {
@@ -499,7 +513,7 @@ export class AdjustmentUI {
       info.replaceChildren()
       const st = s.extra.stops[sel]
       if (st) {
-        const col = h('input', { type: 'color', value: colorToHex((Math.round(st.color[0] * 255) << 16) | (Math.round(st.color[1] * 255) << 8) | Math.round(st.color[2] * 255)) })
+        const col = h('input', { type: 'color', style:'padding:0;flex:none;width:32px', value: colorToHex((Math.round(st.color[0] * 255) << 16) | (Math.round(st.color[1] * 255) << 8) | Math.round(st.color[2] * 255)) })
         col.addEventListener('input', () => {
           const n = parseInt(col.value.slice(1), 16)
           s.beginEdit()
@@ -516,7 +530,7 @@ export class AdjustmentUI {
           rebuild()
         })
         info.append(
-          h('span', { class: 'lbl', text: t('adjustments.gradient.stop') }),
+          h('span', { class: 'lbl', style: 'width:auto;flex:1', text: t('adjustments.gradient.stop') }),
           col,
           pos,
           h('button', { class: 'b', text: t('adjustments.gradient.delete'), onclick: () => {

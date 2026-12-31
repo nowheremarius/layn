@@ -78,6 +78,8 @@ export class AppState {
   tool: ToolId = 'brush'
   /** set while a pen eraser end is in use */
   tempEraser = false
+  lockedColors: string[] = []
+  matchColor?: (c: HSV) => HSV
   color: HSV = { h: 215, s: 0.85, v: 0.35 }
   recentColors: string[] = []
   /** secondary colour (colour panel secondary swatch; feeds brush colour dynamics) */
@@ -92,7 +94,7 @@ export class AppState {
   /** swap primary and secondary colours */
   swapColors(): void {
     const p = this.color
-    this.color = { ...this.secondaryColor }
+    this.color = this.matchColor?.(this.secondaryColor) ?? { ...this.secondaryColor }
     this.secondaryColor = { ...p }
     this.events.emit('color', undefined)
   }
@@ -137,6 +139,7 @@ export class AppState {
     this.events.emit('toolSettings', undefined)
   }
   setColor(c: HSV, remember = false): void {
+    if (this.matchColor) c = this.matchColor(c)
     this.color = { ...c }
     if (remember) {
       const hex = rgbToHex(hsvToRgb(c))
